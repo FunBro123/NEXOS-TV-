@@ -203,6 +203,12 @@ class MainActivity : Activity() {
             ViewGroup.LayoutParams.MATCH_PARENT, dp(142)
         ).apply { bottomMargin = dp(20) })
 
+        val recentPackages = prefs.getString(recentKey, "")?.split("|")?.filter { it.isNotBlank() } ?: emptyList()
+        val recentApps = recentPackages.mapNotNull { pkg -> installedApps().firstOrNull { it.activityInfo.packageName == pkg } }
+        if (recentApps.isNotEmpty()) {
+            addSectionTitle("Недавно открытые", null)
+            addAppGrid(recentApps)
+        }
         addSectionTitle("Избранное", "Удерживайте OK на приложении, чтобы добавить или убрать его")
         val saved = prefs.getStringSet("favorites", emptySet()) ?: emptySet()
         val favorites = installedApps().filter { saved.contains(it.activityInfo.packageName) }
@@ -292,10 +298,10 @@ class MainActivity : Activity() {
                     .setComponent(ComponentName(pkg, info.activityInfo.name))
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 try {
-                    val recent = (prefs.getStringSet(recentKey, emptySet()) ?: emptySet()).toMutableSet()
+                    val recent = (prefs.getString(recentKey, "") ?: "").split("|").filter { it.isNotBlank() }.toMutableList()
                     recent.remove(pkg)
                     recent.add(pkg)
-                    prefs.edit().putStringSet(recentKey, recent.toList().takeLast(8).toSet()).apply()
+                    prefs.edit().putString(recentKey, recent.takeLast(8).joinToString("|")).apply()
                     startActivity(launch)
                 } catch (_: Exception) {
                     val fallback = packageManager.getLaunchIntentForPackage(pkg)
