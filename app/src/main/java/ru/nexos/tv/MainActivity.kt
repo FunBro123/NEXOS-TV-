@@ -263,22 +263,62 @@ class MainActivity : Activity() {
     }
 
     private fun showApplications(gamesOnly: Boolean) {
-        addSectionTitle(if (gamesOnly) "Игры" else "Все приложения",
-            "Нажмите OK для запуска · удерживайте OK для избранного")
-        val apps = installedApps().filter { info ->
+        val allApps = installedApps()
+        val apps = allApps.filter { info ->
             if (!gamesOnly) true else {
                 val n = info.loadLabel(packageManager).toString().lowercase(Locale.ROOT)
                 val p = info.activityInfo.packageName.lowercase(Locale.ROOT)
-                val systemGameCategory = Build.VERSION.SDK_INT >= 26 && info.activityInfo.applicationInfo.category == android.content.pm.ApplicationInfo.CATEGORY_GAME
+                val systemGameCategory = Build.VERSION.SDK_INT >= 26 &&
+                    info.activityInfo.applicationInfo.category == android.content.pm.ApplicationInfo.CATEGORY_GAME
                 systemGameCategory || n.contains("game") || n.contains("игр") || p.contains("game")
             }
         }
+
+        val banner = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(26), dp(20), dp(26), dp(20))
+            background = heroBackground()
+        }
+        banner.addView(TextView(this).apply {
+            text = if (gamesOnly) "ИГРОВАЯ БИБЛИОТЕКА" else "ВАША БИБЛИОТЕКА"
+            textSize = 10f
+            letterSpacing = 0.20f
+            setTextColor(theme.accent)
+        })
+        banner.addView(TextView(this).apply {
+            text = if (gamesOnly) "Игры" else "Все приложения"
+            textSize = 29f
+            typeface = Typeface.create("sans-serif", Typeface.BOLD)
+            setTextColor(Color.WHITE)
+            setPadding(0, dp(5), 0, dp(3))
+        })
+        banner.addView(TextView(this).apply {
+            text = if (gamesOnly) "${apps.size} игр доступно на телевизоре" else "${apps.size} приложений установлено"
+            textSize = 13f
+            setTextColor(0xFFD0DCEC.toInt())
+        })
+        body.addView(banner, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, dp(126)
+        ).apply { bottomMargin = dp(20) })
+
         if (apps.isEmpty()) {
             addInfoCard(
                 if (gamesOnly) "Игры не найдены" else "Нет доступных приложений",
                 "Приложения с ярлыками Android TV появятся здесь автоматически."
             )
-        } else addAppGrid(apps)
+            return
+        }
+
+        val favorites = prefs.getStringSet("favorites", emptySet()) ?: emptySet()
+        val favoriteApps = apps.filter { favorites.contains(it.activityInfo.packageName) }
+        if (!gamesOnly && favoriteApps.isNotEmpty()) {
+            addSectionTitle("Избранное", "Ваши быстрые запуски")
+            addAppGrid(favoriteApps)
+        }
+        addSectionTitle(if (gamesOnly) "Все игры" else "Установленные приложения",
+            "Выберите карточку и нажмите OK для запуска · удерживайте OK для избранного")
+        addAppGrid(apps)
     }
 
     private fun showSettings() {
@@ -381,10 +421,10 @@ class MainActivity : Activity() {
             scaleType = ImageView.ScaleType.FIT_CENTER
         }
         iconPlate.addView(icon, LinearLayout.LayoutParams(dp(52), dp(52)))
-        tile.addView(iconPlate, LinearLayout.LayoutParams(dp(76), dp(76)))
+        tile.addView(iconPlate, LinearLayout.LayoutParams(dp(86), dp(86)))
         tile.addView(TextView(this).apply {
             text = info.loadLabel(packageManager).toString()
-            textSize = 13f
+            textSize = 14f
             gravity = Gravity.CENTER
             setTextColor(Color.WHITE)
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
@@ -402,7 +442,8 @@ class MainActivity : Activity() {
     }
 
     private fun newGrid() = GridLayout(this).apply {
-        columnCount = 5
+        val screenWidthDp = (resources.displayMetrics.widthPixels / resources.displayMetrics.density).toInt()
+        columnCount = (screenWidthDp / 190).coerceIn(3, 6)
         rowCount = GridLayout.UNDEFINED
         alignmentMode = GridLayout.ALIGN_BOUNDS
         useDefaultMargins = false
@@ -517,9 +558,9 @@ class MainActivity : Activity() {
     }
 
     private fun tileParams() = GridLayout.LayoutParams().apply {
-        width = dp(146)
-        height = dp(146)
-        setMargins(dp(7), dp(7), dp(7), dp(7))
+        width = dp(168)
+        height = dp(166)
+        setMargins(dp(8), dp(8), dp(8), dp(8))
     }
 
     private fun openSystemSettings() {
