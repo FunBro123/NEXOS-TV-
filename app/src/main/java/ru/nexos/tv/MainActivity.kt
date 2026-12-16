@@ -503,10 +503,10 @@ class MainActivity : Activity() {
         }
 
         if (candidates.isEmpty()) {
-            showMessage(
-                "Системный экран Android TV не найден",
-                "PatchWall исключён из списка. На телевизоре не обнаружен доступный Android TV Home или System Launcher. NEXOS TV не будет переключать вас на PatchWall."
-            )
+            // No separate system Home was exposed by the TV. Close only our
+            // Activity and let Android return to the previous/system screen.
+            toast("Системный экран не найден. Закрываем NEXOS TV.")
+            finish()
             return
         }
 
@@ -530,7 +530,8 @@ class MainActivity : Activity() {
                     preferred.activityInfo.name
                 ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             } catch (_: Exception) {
-                showHomeChooser(sorted)
+                // If the system Home cannot be launched, close our own screen.
+                finish()
             }
         } else {
             showHomeChooser(sorted)
@@ -551,7 +552,8 @@ class MainActivity : Activity() {
                         .setClassName(item.activityInfo.packageName, item.activityInfo.name)
                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                 } catch (_: Exception) {
-                    showMessage("Не удалось открыть экран", "Android не разрешил запуск выбранного системного лаунчера.")
+                    toast("Не удалось открыть системный экран. Закрываем NEXOS TV.")
+                    finish()
                 }
             }
             .setNegativeButton("Отмена", null)
