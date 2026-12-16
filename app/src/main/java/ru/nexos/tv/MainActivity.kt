@@ -132,7 +132,7 @@ class MainActivity : Activity() {
 
     private fun showHome() {
         val favoritesSet = favorites.getStringSet("favorites", emptySet()) ?: emptySet()
-        val apps = launcherApps().filter { favoritesSet.contains(it.packageName) }
+        val apps = launcherApps().filter { favoritesSet.contains(it.activityInfo.packageName) }
         if (apps.isEmpty()) {
             addMessage("Избранное пока пусто", "Откройте раздел «Приложения» и удерживайте OK на плитке, чтобы добавить её в избранное.")
         } else {
