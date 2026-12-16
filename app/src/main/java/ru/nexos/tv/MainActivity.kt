@@ -177,89 +177,132 @@ class MainActivity : Activity() {
     }
 
     private fun showHome() {
+        val all = installedApps()
+        val saved = prefs.getStringSet("favorites", emptySet()) ?: emptySet()
+        val recentPackages = prefs.getString(recentKey, "")?.split("|")?.filter { it.isNotBlank() } ?: emptyList()
+        val recent = recentPackages.mapNotNull { pkg -> all.firstOrNull { it.activityInfo.packageName == pkg } }.reversed()
+        val favorites = all.filter { saved.contains(it.activityInfo.packageName) }
+
         val hero = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(26), dp(20), dp(26), dp(20))
-            background = heroBackground()
-        }
-        val heroRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(30), dp(22), dp(30), dp(22))
+            background = heroBackground()
         }
-        val heroCopy = LinearLayout(this).apply {
+        val copy = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        heroCopy.addView(TextView(this).apply {
-            text = "ВАШ ТЕЛЕВИЗОР. ВАШИ ПРАВИЛА."
+        copy.addView(TextView(this).apply {
+            text = "NEXOS TV  /  ГЛАВНЫЙ ЭКРАН"
             textSize = 10f
-            letterSpacing = 0.20f
+            letterSpacing = 0.18f
             setTextColor(theme.accent)
         })
-        heroCopy.addView(TextView(this).apply {
-            text = "Добро пожаловать\nв NEXOS TV"
-            textSize = 27f
-            setLineSpacing(dp(1).toFloat(), 1.0f)
+        copy.addView(TextView(this).apply {
+            text = "Всё самое важное.\nНа одном экране."
+            textSize = 29f
+            setLineSpacing(dp(2).toFloat(), 1.0f)
             typeface = Typeface.create("sans-serif", Typeface.BOLD)
             setTextColor(Color.WHITE)
-            setPadding(0, dp(7), 0, dp(5))
+            setPadding(0, dp(8), 0, dp(7))
         })
-        heroCopy.addView(TextView(this).apply {
-            text = "Приложения, игры и настройки —\nв одном удобном пространстве."
+        copy.addView(TextView(this).apply {
+            text = "Ваши приложения, игры и развлечения — в быстром доступе."
             textSize = 13f
             setTextColor(0xFFD0DCEC.toInt())
         })
-        heroRow.addView(heroCopy, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f))
-        val heroMark = TextView(this).apply {
+        val openApps = TextView(this).apply {
+            text = "  ВСЕ ПРИЛОЖЕНИЯ  ›  "
+            textSize = 12f
+            gravity = Gravity.CENTER
+            typeface = Typeface.create("sans-serif-bold", Typeface.NORMAL)
+            setTextColor(Color.WHITE)
+            background = glass(false)
+            isFocusable = true
+            isFocusableInTouchMode = true
+            setPadding(dp(14), dp(12), dp(14), dp(12))
+            setOnClickListener { section = "Приложения"; showSection() }
+            setOnFocusChangeListener { v, focused ->
+                v.background = glass(focused)
+                v.scaleX = if (focused) 1.04f else 1f
+                v.scaleY = if (focused) 1.04f else 1f
+            }
+        }
+        copy.addView(openApps, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        ).apply { topMargin = dp(15) })
+        hero.addView(copy, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f))
+
+        val mark = TextView(this).apply {
             text = "N"
-            textSize = 76f
+            textSize = 92f
             gravity = Gravity.CENTER
             typeface = Typeface.create("sans-serif-black", Typeface.NORMAL)
-            setTextColor(0x99FFFFFF.toInt())
+            setTextColor(0xCCFFFFFF.toInt())
             background = GradientDrawable(
                 GradientDrawable.Orientation.TL_BR,
-                intArrayOf(0x557FC5FF, 0x223B75A8)
+                intArrayOf(0x667FC5FF, 0x223B75A8)
             ).apply {
-                cornerRadius = dp(28).toFloat()
+                cornerRadius = dp(30).toFloat()
                 setStroke(dp(1), 0x667FC5FF)
             }
         }
-        heroRow.addView(heroMark, LinearLayout.LayoutParams(dp(132), dp(118)).apply {
-            leftMargin = dp(18)
+        hero.addView(mark, LinearLayout.LayoutParams(dp(164), dp(142)).apply {
+            leftMargin = dp(24)
         })
-        hero.addView(heroRow, LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
-        ))
         body.addView(hero, LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, dp(174)
-        ).apply { bottomMargin = dp(24) })
+            ViewGroup.LayoutParams.MATCH_PARENT, dp(218)
+        ).apply { bottomMargin = dp(22) })
 
-        val recentPackages = prefs.getString(recentKey, "")?.split("|")?.filter { it.isNotBlank() } ?: emptyList()
-        val recentApps = recentPackages.mapNotNull { pkg -> installedApps().firstOrNull { it.activityInfo.packageName == pkg } }
-        if (recentApps.isNotEmpty()) {
-            addSectionTitle("Недавно открытые", null)
-            addAppGrid(recentApps)
+        if (recent.isNotEmpty()) {
+            addSectionTitle("Продолжить", "Недавно открытые приложения")
+            addAppRow(recent)
         }
-        addSectionTitle("Избранное", "Удерживайте OK на приложении, чтобы добавить или убрать его")
-        val saved = prefs.getStringSet("favorites", emptySet()) ?: emptySet()
-        val favorites = installedApps().filter { saved.contains(it.activityInfo.packageName) }
-        if (favorites.isEmpty()) {
-            addInfoCard("Здесь будут ваши приложения", "Откройте «Приложения» и удерживайте OK на нужной плитке.")
+        if (favorites.isNotEmpty()) {
+            addSectionTitle("Мои приложения", "Избранное")
+            addAppRow(favorites)
+        }
+        val games = all.filter { info ->
+            val label = info.loadLabel(packageManager).toString().lowercase(Locale.ROOT)
+            val pkg = info.activityInfo.packageName.lowercase(Locale.ROOT)
+            val gameCategory = Build.VERSION.SDK_INT >= 26 &&
+                info.activityInfo.applicationInfo.category == android.content.pm.ApplicationInfo.CATEGORY_GAME
+            gameCategory || label.contains("game") || label.contains("игр") || pkg.contains("game")
+        }
+        if (games.isNotEmpty()) {
+            addSectionTitle("Игры", "Ваши установленные игры")
+            addAppRow(games.take(12))
+        }
+        addSectionTitle("Все приложения", "${all.size} приложений на телевизоре")
+        if (all.isEmpty()) {
+            addInfoCard("Пока нет приложений", "Установленные приложения с ярлыками появятся здесь.")
         } else {
-            addAppGrid(favorites)
+            addAppRow(all.take(16))
         }
-        addSectionTitle("Быстрый доступ", null)
-        val quick = newGrid()
-        addActionTile(quick, "Все приложения", "▦", "Открыть список приложений") {
-            section = "Приложения"; showSection()
+    }
+
+    private fun addAppRow(apps: List<ResolveInfo>) {
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
         }
-        addActionTile(quick, "Настройки", "⚙", "Настройки телевизора") { openSystemSettings() }
-        addActionTile(quick, "Быстрые настройки", "☷", "Сеть и системные панели") { openQuickSettings() }
-        addActionTile(quick, "Оформление", "◈", "Выбрать тему интерфейса") {
-            section = "Настройки"; showSection()
+        apps.forEach { info ->
+            val tile = appTile(info)
+            row.addView(tile, LinearLayout.LayoutParams(dp(168), dp(166)).apply {
+                rightMargin = dp(12)
+                bottomMargin = dp(8)
+            })
         }
-        body.addView(quick)
+        val horizontal = android.widget.HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            overScrollMode = View.OVER_SCROLL_NEVER
+            clipToPadding = false
+            addView(row)
+        }
+        body.addView(horizontal, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, dp(184)
+        ).apply { bottomMargin = dp(16) })
     }
 
     private fun showApplications(gamesOnly: Boolean) {
