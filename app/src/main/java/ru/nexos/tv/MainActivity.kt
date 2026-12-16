@@ -266,6 +266,7 @@ class MainActivity : Activity() {
         addActionTile(grid, "Экран и изображение", "▣", "Настройки экрана телевизора") { openDisplaySettings() }
         addActionTile(grid, "Сеть", "⌁", "Настройки Wi-Fi и подключения") { openNetworkSettings() }
         addActionTile(grid, "Домашний экран", "⌂", "Открыть выбор приложения Home") { openHomeSettings() }
+        addActionTile(grid, "Назад к главному экрану ТВ", "⌂", "Вернуться к PatchWall Xiaomi") { returnToTvHome() }
         addActionTile(grid, "О NEXOS TV", "ⓘ", "Информация о приложении") {
             AlertDialog.Builder(this)
                 .setTitle("NEXOS TV")
@@ -486,6 +487,71 @@ class MainActivity : Activity() {
     private fun openNetworkSettings() {
         try { startActivity(Intent(android.provider.Settings.ACTION_WIFI_SETTINGS)) }
         catch (_: Exception) { openSystemSettings() }
+    }
+
+    private fun returnToTvHome() {
+        val homeIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+        val candidates = try {
+            packageManager.queryIntentActivities(homeIntent, 0)
+                .filter { it.activityInfo.packageName != packageName }
+        } catch (_: Exception) {
+            emptyList()
+        }
+
+        val patchWall = candidates.firstOrNull {
+            it.loadLabel(packageManager).toString().contains("PatchWall", ignoreCase = true) ||
+                it.activityInfo.packageName.contains("patchwall", ignoreCase = true)
+        }
+
+        if (patchWall != null) {
+            try {
+                startActivity(Intent(homeIntent).setClassName(
+                    patchWall.activityInfo.packageName,
+                    patchWall.activityInfo.name
+                ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            } catch (_: Exception) {
+                showMessage("Не удалось открыть PatchWall", "Телевизор не разрешил запуск штатного главного экрана. Откройте настройки домашнего экрана.")
+            }
+            return
+        }
+
+        if (candidates.size == 1) {
+            val item = candidates.first()
+            try {
+                startActivity(Intent(homeIntent).setClassName(
+                    item.activityInfo.packageName,
+                    item.activityInfo.name
+                ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            } catch (_: Exception) {
+                showMessage("Главный экран недоступен", "Не удалось запустить штатный интерфейс телевизора.")
+            }
+            return
+        }
+
+        if (candidates.isNotEmpty()) {
+            val labels = candidates.map { it.loadLabel(packageManager).toString() }.toTypedArray()
+            AlertDialog.Builder(this)
+                .setTitle("Выберите главный экран ТВ")
+                .setItems(labels) { _, which ->
+                    val item = candidates[which]
+                    try {
+                        startActivity(Intent(homeIntent).setClassName(
+                            item.activityInfo.packageName,
+                            item.activityInfo.name
+                        ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    } catch (_: Exception) {
+                        showMessage("Не удалось открыть экран", "Попробуйте выбрать главный экран в настройках Android.")
+                    }
+                }
+                .setNegativeButton("Отмена", null)
+                .show()
+        } else {
+            showMessage(
+                "PatchWall не найден",
+                "Android не предоставил доступ к штатному главному экрану. NEXOS TV не менял системные приложения. Попробуйте открыть настройки домашнего экрана."
+            )
+            openHomeSettings()
+        }
     }
 
     private fun openHomeSettings() {
