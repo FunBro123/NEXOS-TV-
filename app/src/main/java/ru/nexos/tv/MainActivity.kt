@@ -3,6 +3,8 @@ package ru.nexos.tv
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.Intent
+import android.content.ComponentName
+import android.os.Build
 import android.content.pm.ResolveInfo
 import android.graphics.Color
 import android.graphics.Typeface
@@ -32,6 +34,7 @@ class MainActivity : Activity() {
     private lateinit var nav: LinearLayout
     private var section = "Главная"
     private var themeIndex = 0
+    private val recentKey = "recent_apps"
 
     private val themes = listOf(
         Theme("Полночь", 0xFF080F20.toInt(), 0xFF172B49.toInt(), 0xFF8FC5FF.toInt()),
@@ -214,6 +217,7 @@ class MainActivity : Activity() {
             section = "Приложения"; showSection()
         }
         addActionTile(quick, "Настройки", "⚙", "Настройки телевизора") { openSystemSettings() }
+        addActionTile(quick, "Быстрые настройки", "☷", "Сеть и системные панели") { openQuickSettings() }
         addActionTile(quick, "Оформление", "◈", "Выбрать тему интерфейса") {
             section = "Настройки"; showSection()
         }
@@ -227,7 +231,8 @@ class MainActivity : Activity() {
             if (!gamesOnly) true else {
                 val n = info.loadLabel(packageManager).toString().lowercase(Locale.ROOT)
                 val p = info.activityInfo.packageName.lowercase(Locale.ROOT)
-                n.contains("game") || n.contains("игр") || p.contains("game")
+                val systemGameCategory = Build.VERSION.SDK_INT >= 26 && info.activityInfo.applicationInfo.category == android.content.pm.ApplicationInfo.CATEGORY_GAME
+                systemGameCategory || n.contains("game") || n.contains("игр") || p.contains("game")
             }
         }
         if (apps.isEmpty()) {
@@ -251,6 +256,9 @@ class MainActivity : Activity() {
             }
         }
         addActionTile(grid, "Настройки Android", "⚙", "Открыть системные настройки") { openSystemSettings() }
+        addActionTile(grid, "Быстрые настройки", "☷", "Сеть и системные панели") { openQuickSettings() }
+        addActionTile(grid, "Экран и изображение", "▣", "Настройки экрана телевизора") { openDisplaySettings() }
+        addActionTile(grid, "Сеть", "⌁", "Настройки Wi-Fi и подключения") { openNetworkSettings() }
         addActionTile(grid, "Домашний экран", "⌂", "Открыть выбор приложения Home") { openHomeSettings() }
         addActionTile(grid, "О NEXOS TV", "ⓘ", "Информация о приложении") {
             AlertDialog.Builder(this)
@@ -264,10 +272,13 @@ class MainActivity : Activity() {
     }
 
     private fun installedApps(): List<ResolveInfo> {
-        val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-        return packageManager.queryIntentActivities(intent, 0)
+        val standard = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        val leanback = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LEANBACK_LAUNCHER)
+        val found = (packageManager.queryIntentActivities(standard, 0) +
+            packageManager.queryIntentActivities(leanback, 0))
+        return found
             .filter { it.activityInfo.packageName != applicationContext.packageName }
-            .distinctBy { it.activityInfo.packageName }
+            .distinctBy { "${it.activityInfo.packageName}/${it.activityInfo.name}" }
             .sortedBy { it.loadLabel(packageManager).toString().lowercase(Locale.getDefault()) }
     }
 
@@ -277,11 +288,20 @@ class MainActivity : Activity() {
             val pkg = info.activityInfo.packageName
             val tile = appTile(info)
             tile.setOnClickListener {
-                val launch = packageManager.getLaunchIntentForPackage(pkg)
-                if (launch != null) {
-                    try { startActivity(launch) } catch (_: Exception) {
-                        showMessage("Не удалось открыть приложение", "Возможно, у приложения нет обычного ярлыка запуска.")
-                    }
+                val launch = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+                    .setComponent(ComponentName(pkg, info.activityInfo.name))
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                try {
+                    val recent = (prefs.getStringSet(recentKey, emptySet()) ?: emptySet()).toMutableSet()
+                    recent.remove(pkg)
+                    recent.add(pkg)
+                    prefs.edit().putStringSet(recentKey, recent.toList().takeLast(8).toSet()).apply()
+                    startActivity(launch)
+                } catch (_: Exception) {
+                    val fallback = packageManager.getLaunchIntentForPackage(pkg)
+                    if (fallback != null) try { startActivity(fallback) } catch (_: Exception) {
+                        showMessage("Не удалось открыть приложение", "Android не смог запустить выбранное приложение.")
+                    } else showMessage("Не удалось открыть приложение", "Для этого приложения не найден ярлык запуска.")
                 }
             }
             tile.setOnLongClickListener {
@@ -436,6 +456,30 @@ class MainActivity : Activity() {
     private fun openSystemSettings() {
         try { startActivity(Intent(android.provider.Settings.ACTION_SETTINGS)) }
         catch (_: Exception) { showMessage("Настройки недоступны", "Телевизор не открыл системные настройки.") }
+    }
+
+    private fun openQuickSettings() {
+        val actions = listOf(
+            "Интернет и подключение" to "android.settings.panel_internet",
+            "Громкость" to "android.settings.panel_volume",
+            "Настройки Android" to android.provider.Settings.ACTION_SETTINGS
+        )
+        val labels = actions.map { it.first }.toTypedArray()
+        AlertDialog.Builder(this).setTitle("Быстрые настройки")
+            .setItems(labels) { _, which ->
+                try { startActivity(Intent(actions[which].second)) }
+                catch (_: Exception) { openSystemSettings() }
+            }.show()
+    }
+
+    private fun openDisplaySettings() {
+        try { startActivity(Intent(android.provider.Settings.ACTION_DISPLAY_SETTINGS)) }
+        catch (_: Exception) { openSystemSettings() }
+    }
+
+    private fun openNetworkSettings() {
+        try { startActivity(Intent(android.provider.Settings.ACTION_WIFI_SETTINGS)) }
+        catch (_: Exception) { openSystemSettings() }
     }
 
     private fun openHomeSettings() {
