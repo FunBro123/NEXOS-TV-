@@ -266,7 +266,7 @@ class MainActivity : Activity() {
         addActionTile(grid, "Экран и изображение", "▣", "Настройки экрана телевизора") { openDisplaySettings() }
         addActionTile(grid, "Сеть", "⌁", "Настройки Wi-Fi и подключения") { openNetworkSettings() }
         addActionTile(grid, "Домашний экран", "⌂", "Открыть выбор приложения Home") { openHomeSettings() }
-        addActionTile(grid, "Назад к главному экрану ТВ", "⌂", "Вернуться к PatchWall Xiaomi") { returnToTvHome() }
+        addActionTile(grid, "Назад к Android TV Home", "⌂", "Открыть системный экран Android TV") { returnToTvHome() }
         addActionTile(grid, "О NEXOS TV", "ⓘ", "Информация о приложении") {
             AlertDialog.Builder(this)
                 .setTitle("NEXOS TV")
@@ -494,64 +494,68 @@ class MainActivity : Activity() {
         val candidates = try {
             packageManager.queryIntentActivities(homeIntent, 0)
                 .filter { it.activityInfo.packageName != packageName }
+                .filterNot {
+                    it.activityInfo.packageName.contains("patchwall", ignoreCase = true) ||
+                        it.loadLabel(packageManager).toString().contains("PatchWall", ignoreCase = true)
+                }
         } catch (_: Exception) {
             emptyList()
         }
 
-        val patchWall = candidates.firstOrNull {
-            it.loadLabel(packageManager).toString().contains("PatchWall", ignoreCase = true) ||
-                it.activityInfo.packageName.contains("patchwall", ignoreCase = true)
-        }
-
-        if (patchWall != null) {
-            try {
-                startActivity(Intent(homeIntent).setClassName(
-                    patchWall.activityInfo.packageName,
-                    patchWall.activityInfo.name
-                ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            } catch (_: Exception) {
-                showMessage("Не удалось открыть PatchWall", "Телевизор не разрешил запуск штатного главного экрана. Откройте настройки домашнего экрана.")
-            }
-            return
-        }
-
-        if (candidates.size == 1) {
-            val item = candidates.first()
-            try {
-                startActivity(Intent(homeIntent).setClassName(
-                    item.activityInfo.packageName,
-                    item.activityInfo.name
-                ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            } catch (_: Exception) {
-                showMessage("Главный экран недоступен", "Не удалось запустить штатный интерфейс телевизора.")
-            }
-            return
-        }
-
-        if (candidates.isNotEmpty()) {
-            val labels = candidates.map { it.loadLabel(packageManager).toString() }.toTypedArray()
-            AlertDialog.Builder(this)
-                .setTitle("Выберите главный экран ТВ")
-                .setItems(labels) { _, which ->
-                    val item = candidates[which]
-                    try {
-                        startActivity(Intent(homeIntent).setClassName(
-                            item.activityInfo.packageName,
-                            item.activityInfo.name
-                        ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                    } catch (_: Exception) {
-                        showMessage("Не удалось открыть экран", "Попробуйте выбрать главный экран в настройках Android.")
-                    }
-                }
-                .setNegativeButton("Отмена", null)
-                .show()
-        } else {
+        if (candidates.isEmpty()) {
             showMessage(
-                "PatchWall не найден",
-                "Android не предоставил доступ к штатному главному экрану. NEXOS TV не менял системные приложения. Попробуйте открыть настройки домашнего экрана."
+                "Системный экран Android TV не найден",
+                "PatchWall исключён из списка. На телевизоре не обнаружен доступный Android TV Home или System Launcher. NEXOS TV не будет переключать вас на PatchWall."
             )
-            openHomeSettings()
+            return
         }
+
+        fun priority(info: ResolveInfo): Int {
+            val label = info.loadLabel(packageManager).toString().lowercase(Locale.ROOT)
+            val pkg = info.activityInfo.packageName.lowercase(Locale.ROOT)
+            return when {
+                label.contains("android tv home") || pkg.contains("com.google.android.tvlauncher") -> 0
+                label.contains("system launcher") || pkg.contains("launcher3") -> 1
+                label.contains("android tv") || pkg.contains("tvlauncher") -> 2
+                else -> 3
+            }
+        }
+
+        val sorted = candidates.sortedBy { priority(it) }
+        val preferred = sorted.first()
+        if (priority(preferred) < 3 || sorted.size == 1) {
+            try {
+                startActivity(Intent(homeIntent).setClassName(
+                    preferred.activityInfo.packageName,
+                    preferred.activityInfo.name
+                ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            } catch (_: Exception) {
+                showHomeChooser(sorted)
+            }
+        } else {
+            showHomeChooser(sorted)
+        }
+    }
+
+    private fun showHomeChooser(candidates: List<ResolveInfo>) {
+        val labels = candidates.map {
+            "${it.loadLabel(packageManager)} — ${it.activityInfo.packageName}"
+        }.toTypedArray()
+        AlertDialog.Builder(this)
+            .setTitle("Выберите экран Android TV")
+            .setItems(labels) { _, which ->
+                val item = candidates[which]
+                try {
+                    startActivity(Intent(Intent.ACTION_MAIN)
+                        .addCategory(Intent.CATEGORY_HOME)
+                        .setClassName(item.activityInfo.packageName, item.activityInfo.name)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                } catch (_: Exception) {
+                    showMessage("Не удалось открыть экран", "Android не разрешил запуск выбранного системного лаунчера.")
+                }
+            }
+            .setNegativeButton("Отмена", null)
+            .show()
     }
 
     private fun openHomeSettings() {
