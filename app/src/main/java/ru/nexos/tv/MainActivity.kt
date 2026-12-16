@@ -172,7 +172,7 @@ class MainActivity : Activity() {
     private fun launcherApps(): List<android.content.pm.ResolveInfo> {
         val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
         return packageManager.queryIntentActivities(intent, 0)
-            .filter { it.activityInfo.packageName != packageName }
+            .filter { it.activityInfo.packageName != applicationContext.packageName }
             .distinctBy { it.activityInfo.packageName }
             .sortedBy { it.loadLabel(packageManager).toString().lowercase(Locale.getDefault()) }
     }
