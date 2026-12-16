@@ -9,6 +9,7 @@ import android.content.pm.ResolveInfo
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.LayerDrawable
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -447,7 +448,7 @@ class MainActivity : Activity() {
             background = glass(false)
             isFocusable = true
             isFocusableInTouchMode = true
-            elevation = dp(2).toFloat()
+            elevation = dp(4).toFloat()
         }
         val iconPlate = LinearLayout(this).apply {
             gravity = Gravity.CENTER
@@ -479,7 +480,7 @@ class MainActivity : Activity() {
             v.background = glass(focused)
             v.animate().scaleX(if (focused) 1.045f else 1f)
                 .scaleY(if (focused) 1.045f else 1f).setDuration(130).start()
-            v.elevation = dp(if (focused) 8 else 2).toFloat()
+            v.elevation = dp(if (focused) 14 else 4).toFloat()
         }
         return tile
     }
@@ -527,7 +528,7 @@ class MainActivity : Activity() {
             v.background = glass(focused)
             v.animate().scaleX(if (focused) 1.035f else 1f)
                 .scaleY(if (focused) 1.035f else 1f).setDuration(130).start()
-            v.elevation = dp(if (focused) 7 else 2).toFloat()
+            v.elevation = dp(if (focused) 12 else 3).toFloat()
         }
         grid.addView(tile, tileParams())
     }
@@ -582,22 +583,49 @@ class MainActivity : Activity() {
         gradientType = GradientDrawable.LINEAR_GRADIENT
     }
 
-    private fun heroBackground() = GradientDrawable(
-        GradientDrawable.Orientation.TL_BR,
-        intArrayOf(0xEE27496F.toInt(), 0xBB203B60.toInt(), 0x88304D72.toInt())
-    ).apply {
-        cornerRadius = dp(28).toFloat()
-        setStroke(dp(1), 0x887FC5FF.toInt())
+    // Layered glass surfaces: tinted glass base, bright upper reflection and a crisp rim.
+    private fun heroBackground(): LayerDrawable {
+        val base = GradientDrawable(
+            GradientDrawable.Orientation.TL_BR,
+            intArrayOf(0xEE426B91.toInt(), 0xCC24466D.toInt(), 0xAA142B49.toInt())
+        ).apply {
+            cornerRadius = dp(30).toFloat()
+            setStroke(dp(1), 0x99D8F0FF.toInt())
+        }
+        val reflection = GradientDrawable(
+            GradientDrawable.Orientation.TOP_BOTTOM,
+            intArrayOf(0x66FFFFFF, 0x22D9F0FF, 0x00FFFFFF, 0x00FFFFFF)
+        ).apply { cornerRadius = dp(30).toFloat() }
+        val rim = GradientDrawable().apply {
+            setColor(Color.TRANSPARENT)
+            cornerRadius = dp(30).toFloat()
+            setStroke(dp(1), 0x55FFFFFF)
+        }
+        return LayerDrawable(arrayOf(base, reflection, rim))
     }
 
-    private fun glass(focused: Boolean) = GradientDrawable(
-        GradientDrawable.Orientation.TL_BR,
-        if (focused) intArrayOf(0xEE547EAA.toInt(), 0xDD294D73.toInt())
-        else intArrayOf(0x7754779B, 0x44304B6B)
-    ).apply {
-        cornerRadius = dp(21).toFloat()
-        setStroke(dp(if (focused) 2 else 1),
-            if (focused) 0xFFEAF6FF.toInt() else 0x667EA7D8.toInt())
+    private fun glass(focused: Boolean): LayerDrawable {
+        val radius = dp(23).toFloat()
+        val base = GradientDrawable(
+            GradientDrawable.Orientation.TL_BR,
+            if (focused) intArrayOf(0xF078A9D2.toInt(), 0xEE4779A8.toInt(), 0xDD24496F.toInt())
+            else intArrayOf(0x995F88AE.toInt(), 0x77507194.toInt(), 0x66405D7D.toInt())
+        ).apply {
+            cornerRadius = radius
+            setStroke(dp(if (focused) 2 else 1),
+                if (focused) 0xFFFFFFFF.toInt() else 0x88D7EEFF.toInt())
+        }
+        val shine = GradientDrawable(
+            GradientDrawable.Orientation.TOP_BOTTOM,
+            if (focused) intArrayOf(0x88FFFFFF.toInt(), 0x33FFFFFF, 0x08FFFFFF, 0x00FFFFFF)
+            else intArrayOf(0x66FFFFFF, 0x22FFFFFF, 0x05FFFFFF, 0x00FFFFFF)
+        ).apply { cornerRadius = radius }
+        val innerRim = GradientDrawable().apply {
+            setColor(Color.TRANSPARENT)
+            cornerRadius = radius
+            setStroke(dp(1), if (focused) 0x99FFFFFF.toInt() else 0x44FFFFFF)
+        }
+        return LayerDrawable(arrayOf(base, shine, innerRim))
     }
 
     private fun tileParams() = GridLayout.LayoutParams().apply {
