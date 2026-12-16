@@ -75,7 +75,7 @@ class MainActivity : Activity() {
     private fun buildShell() {
         root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(42), dp(22), dp(42), dp(22))
+            setPadding(dp(48), dp(26), dp(48), dp(24))
             background = pageBackground()
         }
         setContentView(root)
@@ -86,16 +86,16 @@ class MainActivity : Activity() {
         }
         val brandBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         brandBox.addView(TextView(this).apply {
-            text = "NEXOS  TV"
-            textSize = 27f
-            letterSpacing = 0.12f
+            text = "NEXOS"
+            textSize = 30f
+            letterSpacing = 0.20f
             setTextColor(Color.WHITE)
-            typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+            typeface = Typeface.create("sans-serif-black", Typeface.NORMAL)
         })
         brandBox.addView(TextView(this).apply {
-            text = "ВАШЕ ПРОСТРАНСТВО РАЗВЛЕЧЕНИЙ"
+            text = "TV  •  YOUR ENTERTAINMENT SPACE"
             textSize = 9f
-            letterSpacing = 0.16f
+            letterSpacing = 0.19f
             setTextColor(0xFF9FB5D2.toInt())
         })
         header.addView(brandBox, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
@@ -106,8 +106,8 @@ class MainActivity : Activity() {
         }
         clock = TextView(this).apply {
             text = "--:--"
-            textSize = 29f
-            typeface = Typeface.DEFAULT_BOLD
+            textSize = 34f
+            typeface = Typeface.create("sans-serif-light", Typeface.NORMAL)
             setTextColor(Color.WHITE)
             gravity = Gravity.END
         }
@@ -124,11 +124,11 @@ class MainActivity : Activity() {
         nav = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(0, dp(18), 0, dp(16))
+            setPadding(0, dp(22), 0, dp(20))
         }
         listOf("Главная", "Приложения", "Игры", "Настройки").forEach { label ->
-            nav.addView(navButton(label), LinearLayout.LayoutParams(dp(150), dp(46)).apply {
-                rightMargin = dp(10)
+            nav.addView(navButton(label), LinearLayout.LayoutParams(dp(154), dp(50)).apply {
+                rightMargin = dp(12)
             })
         }
         root.addView(nav)
@@ -153,8 +153,10 @@ class MainActivity : Activity() {
         textSize = 14f
         gravity = Gravity.CENTER
         setTextColor(Color.WHITE)
+        typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
         isFocusable = true
         isFocusableInTouchMode = true
+        elevation = dp(1).toFloat()
         background = glass(section == label)
         setOnClickListener { section = label; showSection() }
         setOnFocusChangeListener { v, focused -> v.background = glass(focused || section == label) }
@@ -181,27 +183,57 @@ class MainActivity : Activity() {
             setPadding(dp(26), dp(20), dp(26), dp(20))
             background = heroBackground()
         }
-        hero.addView(TextView(this).apply {
-            text = "ДОБРО ПОЖАЛОВАТЬ ДОМОЙ"
-            textSize = 11f
-            letterSpacing = 0.18f
+        val heroRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val heroCopy = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        heroCopy.addView(TextView(this).apply {
+            text = "ВАШ ТЕЛЕВИЗОР. ВАШИ ПРАВИЛА."
+            textSize = 10f
+            letterSpacing = 0.20f
             setTextColor(theme.accent)
         })
-        hero.addView(TextView(this).apply {
-            text = "Всё нужное — на одном экране"
-            textSize = 25f
-            typeface = Typeface.DEFAULT_BOLD
+        heroCopy.addView(TextView(this).apply {
+            text = "Добро пожаловать\nв NEXOS TV"
+            textSize = 27f
+            lineSpacing = dp(1).toFloat()
+            typeface = Typeface.create("sans-serif", Typeface.BOLD)
             setTextColor(Color.WHITE)
-            setPadding(0, dp(6), 0, dp(4))
+            setPadding(0, dp(7), 0, dp(5))
         })
-        hero.addView(TextView(this).apply {
-            text = "Запускайте приложения и управляйте телевизором с одного пульта."
-            textSize = 14f
+        heroCopy.addView(TextView(this).apply {
+            text = "Приложения, игры и настройки —\nв одном удобном пространстве."
+            textSize = 13f
             setTextColor(0xFFD0DCEC.toInt())
         })
+        heroRow.addView(heroCopy, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f))
+        val heroMark = TextView(this).apply {
+            text = "N"
+            textSize = 76f
+            gravity = Gravity.CENTER
+            typeface = Typeface.create("sans-serif-black", Typeface.NORMAL)
+            setTextColor(0x99FFFFFF.toInt())
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                intArrayOf(0x557FC5FF, 0x223B75A8)
+            ).apply {
+                cornerRadius = dp(28).toFloat()
+                setStroke(dp(1), 0x667FC5FF)
+            }
+        }
+        heroRow.addView(heroMark, LinearLayout.LayoutParams(dp(132), dp(118)).apply {
+            leftMargin = dp(18)
+        })
+        hero.addView(heroRow, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
+        ))
         body.addView(hero, LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, dp(142)
-        ).apply { bottomMargin = dp(20) })
+            ViewGroup.LayoutParams.MATCH_PARENT, dp(174)
+        ).apply { bottomMargin = dp(24) })
 
         val recentPackages = prefs.getString(recentKey, "")?.split("|")?.filter { it.isNotBlank() } ?: emptyList()
         val recentApps = recentPackages.mapNotNull { pkg -> installedApps().firstOrNull { it.activityInfo.packageName == pkg } }
@@ -328,26 +360,44 @@ class MainActivity : Activity() {
         val tile = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            setPadding(dp(10), dp(12), dp(10), dp(10))
+            setPadding(dp(10), dp(13), dp(10), dp(11))
             background = glass(false)
             isFocusable = true
             isFocusableInTouchMode = true
+            elevation = dp(2).toFloat()
+        }
+        val iconPlate = LinearLayout(this).apply {
+            gravity = Gravity.CENTER
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                intArrayOf(0x557DAEDC, 0x223A5A80)
+            ).apply {
+                cornerRadius = dp(20).toFloat()
+                setStroke(dp(1), 0x447EA7D8)
+            }
         }
         val icon = ImageView(this).apply {
             setImageDrawable(info.loadIcon(packageManager))
             scaleType = ImageView.ScaleType.FIT_CENTER
         }
-        tile.addView(icon, LinearLayout.LayoutParams(dp(54), dp(54)))
+        iconPlate.addView(icon, LinearLayout.LayoutParams(dp(52), dp(52)))
+        tile.addView(iconPlate, LinearLayout.LayoutParams(dp(76), dp(76)))
         tile.addView(TextView(this).apply {
             text = info.loadLabel(packageManager).toString()
             textSize = 13f
             gravity = Gravity.CENTER
             setTextColor(Color.WHITE)
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
             maxLines = 2
             ellipsize = android.text.TextUtils.TruncateAt.END
             setPadding(0, dp(9), 0, 0)
         }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(40)))
-        tile.setOnFocusChangeListener { v, focused -> v.background = glass(focused) }
+        tile.setOnFocusChangeListener { v, focused ->
+            v.background = glass(focused)
+            v.animate().scaleX(if (focused) 1.045f else 1f)
+                .scaleY(if (focused) 1.045f else 1f).setDuration(130).start()
+            v.elevation = dp(if (focused) 8 else 2).toFloat()
+        }
         return tile
     }
 
@@ -362,10 +412,11 @@ class MainActivity : Activity() {
         val tile = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            setPadding(dp(8), dp(10), dp(8), dp(8))
+            setPadding(dp(10), dp(12), dp(10), dp(10))
             background = glass(false)
             isFocusable = true
             isFocusableInTouchMode = true
+            elevation = dp(2).toFloat()
         }
         tile.addView(TextView(this).apply {
             text = icon
@@ -388,7 +439,12 @@ class MainActivity : Activity() {
             maxLines = 1
         }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(20)))
         tile.setOnClickListener { action() }
-        tile.setOnFocusChangeListener { v, focused -> v.background = glass(focused) }
+        tile.setOnFocusChangeListener { v, focused ->
+            v.background = glass(focused)
+            v.animate().scaleX(if (focused) 1.035f else 1f)
+                .scaleY(if (focused) 1.035f else 1f).setDuration(130).start()
+            v.elevation = dp(if (focused) 7 else 2).toFloat()
+        }
         grid.addView(tile, tileParams())
     }
 
@@ -396,9 +452,10 @@ class MainActivity : Activity() {
         val block = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         block.addView(TextView(this).apply {
             text = title
-            textSize = 19f
-            typeface = Typeface.DEFAULT_BOLD
+            textSize = 21f
+            typeface = Typeface.create("sans-serif", Typeface.BOLD)
             setTextColor(Color.WHITE)
+            letterSpacing = 0.01f
         })
         if (subtitle != null) block.addView(TextView(this).apply {
             text = subtitle
@@ -436,28 +493,33 @@ class MainActivity : Activity() {
 
     private fun pageBackground() = GradientDrawable(
         GradientDrawable.Orientation.TL_BR,
-        intArrayOf(theme.top, theme.bottom, 0xFF080D19.toInt())
-    )
-
-    private fun heroBackground() = GradientDrawable(
-        GradientDrawable.Orientation.LEFT_RIGHT,
-        intArrayOf(0xCC27466B.toInt(), 0x88314E75.toInt(), 0x553B5D86.toInt())
+        intArrayOf(theme.top, theme.bottom, 0xFF070B16.toInt())
     ).apply {
-        cornerRadius = dp(22).toFloat()
-        setStroke(dp(1), 0x667EA7D8)
+        gradientType = GradientDrawable.LINEAR_GRADIENT
     }
 
-    private fun glass(focused: Boolean) = GradientDrawable().apply {
-        setColor(if (focused) 0xDD365E88.toInt() else 0x553B5A7D)
-        cornerRadius = dp(17).toFloat()
+    private fun heroBackground() = GradientDrawable(
+        GradientDrawable.Orientation.TL_BR,
+        intArrayOf(0xEE27496F.toInt(), 0xBB203B60.toInt(), 0x88304D72.toInt())
+    ).apply {
+        cornerRadius = dp(28).toFloat()
+        setStroke(dp(1), 0x887FC5FF.toInt())
+    }
+
+    private fun glass(focused: Boolean) = GradientDrawable(
+        GradientDrawable.Orientation.TL_BR,
+        if (focused) intArrayOf(0xEE547EAA.toInt(), 0xDD294D73.toInt())
+        else intArrayOf(0x7754779B, 0x44304B6B)
+    ).apply {
+        cornerRadius = dp(21).toFloat()
         setStroke(dp(if (focused) 2 else 1),
-            if (focused) 0xFFE5F3FF.toInt() else 0x667EA7D8.toInt())
+            if (focused) 0xFFEAF6FF.toInt() else 0x667EA7D8.toInt())
     }
 
     private fun tileParams() = GridLayout.LayoutParams().apply {
-        width = dp(142)
-        height = dp(132)
-        setMargins(dp(6), dp(6), dp(6), dp(6))
+        width = dp(146)
+        height = dp(146)
+        setMargins(dp(7), dp(7), dp(7), dp(7))
     }
 
     private fun openSystemSettings() {
