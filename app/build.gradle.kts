@@ -1,0 +1,19 @@
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+}
+
+android {
+    namespace = "ru.nexos.tv"
+    compileSdk = 35
+
+    defaultConfig {
+        applicationId = "ru.nexos.tv"
+        minSdk = 23
+        targetSdk = 28
+        versionCode = 1
+        versionName = "1.0.0"
+    }
+
+    kotlinOptions { jvmTarget = "17" }
+}
