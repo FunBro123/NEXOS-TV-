@@ -200,7 +200,7 @@ class MainActivity : Activity() {
         heroCopy.addView(TextView(this).apply {
             text = "Добро пожаловать\nв NEXOS TV"
             textSize = 27f
-            lineSpacing = dp(1).toFloat()
+            setLineSpacing(dp(1).toFloat(), 1.0f)
             typeface = Typeface.create("sans-serif", Typeface.BOLD)
             setTextColor(Color.WHITE)
             setPadding(0, dp(7), 0, dp(5))
