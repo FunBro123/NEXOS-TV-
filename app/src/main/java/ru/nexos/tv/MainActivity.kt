@@ -275,7 +275,7 @@ class MainActivity : Activity() {
     private fun glassBackground(focused: Boolean): GradientDrawable = GradientDrawable().apply {
         setColor(if (focused) 0xCC345783.toInt() else 0x553B5A7D)
         cornerRadius = dp(16).toFloat()
-        setStroke(dp(if (focused) 2 else 1), if (focused) 0xFFE2F1FF.toInt() else 0x667EA7D8)
+        setStroke(dp(if (focused) 2 else 1), if (focused) 0xFFE2F1FF.toInt() else 0x667EA7D8.toInt())
     }
 
     private fun tileParams() = GridLayout.LayoutParams().apply {
