@@ -183,87 +183,6 @@ class MainActivity : Activity() {
         val recentPackages = prefs.getString(recentKey, "")?.split("|")?.filter { it.isNotBlank() } ?: emptyList()
         val recent = recentPackages.mapNotNull { pkg -> all.firstOrNull { it.activityInfo.packageName == pkg } }.reversed()
         val favorites = all.filter { saved.contains(it.activityInfo.packageName) }
-
-        val hero = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(30), dp(22), dp(30), dp(22))
-            background = heroBackground()
-        }
-        val copy = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
-        copy.addView(TextView(this).apply {
-            text = "NEXOS TV  /  ГЛАВНЫЙ ЭКРАН"
-            textSize = 10f
-            letterSpacing = 0.18f
-            setTextColor(theme.accent)
-        })
-        copy.addView(TextView(this).apply {
-            text = "Всё самое важное.\nНа одном экране."
-            textSize = 29f
-            setLineSpacing(dp(2).toFloat(), 1.0f)
-            typeface = Typeface.create("sans-serif", Typeface.BOLD)
-            setTextColor(Color.WHITE)
-            setPadding(0, dp(8), 0, dp(7))
-        })
-        copy.addView(TextView(this).apply {
-            text = "Ваши приложения, игры и развлечения — в быстром доступе."
-            textSize = 13f
-            setTextColor(0xFFD0DCEC.toInt())
-        })
-        val openApps = TextView(this).apply {
-            text = "  ВСЕ ПРИЛОЖЕНИЯ  ›  "
-            textSize = 12f
-            gravity = Gravity.CENTER
-            typeface = Typeface.create("sans-serif-bold", Typeface.NORMAL)
-            setTextColor(Color.WHITE)
-            background = glass(false)
-            isFocusable = true
-            isFocusableInTouchMode = true
-            setPadding(dp(14), dp(12), dp(14), dp(12))
-            setOnClickListener { section = "Приложения"; showSection() }
-            setOnFocusChangeListener { v, focused ->
-                v.background = glass(focused)
-                v.scaleX = if (focused) 1.04f else 1f
-                v.scaleY = if (focused) 1.04f else 1f
-            }
-        }
-        copy.addView(openApps, LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
-        ).apply { topMargin = dp(15) })
-        hero.addView(copy, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f))
-
-        val mark = TextView(this).apply {
-            text = "N"
-            textSize = 92f
-            gravity = Gravity.CENTER
-            typeface = Typeface.create("sans-serif-black", Typeface.NORMAL)
-            setTextColor(0xCCFFFFFF.toInt())
-            background = GradientDrawable(
-                GradientDrawable.Orientation.TL_BR,
-                intArrayOf(0x667FC5FF, 0x223B75A8)
-            ).apply {
-                cornerRadius = dp(30).toFloat()
-                setStroke(dp(1), 0x667FC5FF)
-            }
-        }
-        hero.addView(mark, LinearLayout.LayoutParams(dp(164), dp(142)).apply {
-            leftMargin = dp(24)
-        })
-        body.addView(hero, LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, dp(218)
-        ).apply { bottomMargin = dp(22) })
-
-        if (recent.isNotEmpty()) {
-            addSectionTitle("Продолжить", "Недавно открытые приложения")
-            addAppRow(recent)
-        }
-        if (favorites.isNotEmpty()) {
-            addSectionTitle("Мои приложения", "Избранное")
-            addAppRow(favorites)
-        }
         val games = all.filter { info ->
             val label = info.loadLabel(packageManager).toString().lowercase(Locale.ROOT)
             val pkg = info.activityInfo.packageName.lowercase(Locale.ROOT)
@@ -271,15 +190,109 @@ class MainActivity : Activity() {
                 info.activityInfo.applicationInfo.category == android.content.pm.ApplicationInfo.CATEGORY_GAME
             gameCategory || label.contains("game") || label.contains("игр") || pkg.contains("game")
         }
-        if (games.isNotEmpty()) {
-            addSectionTitle("Игры", "Ваши установленные игры")
-            addAppRow(games.take(12))
+
+        // TV-style home: compact top navigation, featured panel and horizontal content shelves.
+        val featured = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(30), dp(22), dp(30), dp(22))
+            background = heroBackground()
         }
-        addSectionTitle("Все приложения", "${all.size} приложений на телевизоре")
+        val featuredText = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        featuredText.addView(TextView(this).apply {
+            text = "NEXOS  •  ГЛАВНАЯ"
+            textSize = 10f
+            letterSpacing = 0.20f
+            setTextColor(theme.accent)
+        })
+        featuredText.addView(TextView(this).apply {
+            text = "Ваш телевизор.\nВаши развлечения."
+            textSize = 30f
+            setLineSpacing(dp(2).toFloat(), 1.0f)
+            typeface = Typeface.create("sans-serif", Typeface.BOLD)
+            setTextColor(Color.WHITE)
+            setPadding(0, dp(7), 0, dp(7))
+        })
+        featuredText.addView(TextView(this).apply {
+            text = "Быстрый доступ к приложениям, играм и избранному"
+            textSize = 13f
+            setTextColor(0xFFD0DCEC.toInt())
+        })
+        val featuredActions = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, dp(15), 0, 0)
+        }
+        fun featuredButton(label: String, action: () -> Unit): TextView =
+            TextView(this).apply {
+                text = label
+                textSize = 12f
+                gravity = Gravity.CENTER
+                typeface = Typeface.create("sans-serif-bold", Typeface.NORMAL)
+                setTextColor(Color.WHITE)
+                background = glass(false)
+                isFocusable = true
+                isFocusableInTouchMode = true
+                setPadding(dp(16), dp(11), dp(16), dp(11))
+                setOnClickListener { action() }
+                setOnFocusChangeListener { v, focused ->
+                    v.background = glass(focused)
+                    v.scaleX = if (focused) 1.04f else 1f
+                    v.scaleY = if (focused) 1.04f else 1f
+                }
+            }
+        featuredActions.addView(featuredButton("ПРИЛОЖЕНИЯ  ›") {
+            section = "Приложения"; showSection()
+        })
+        featuredActions.addView(featuredButton("НАСТРОЙКИ") {
+            section = "Настройки"; showSection()
+        }, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        ).apply { leftMargin = dp(10) })
+        featuredText.addView(featuredActions)
+        featured.addView(featuredText, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f))
+
+        val emblem = TextView(this).apply {
+            text = "N"
+            textSize = 88f
+            gravity = Gravity.CENTER
+            typeface = Typeface.create("sans-serif-black", Typeface.NORMAL)
+            setTextColor(0xDDFFFFFF.toInt())
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                intArrayOf(0x887FC5FF.toInt(), 0x333B75A8)
+            ).apply {
+                cornerRadius = dp(28).toFloat()
+                setStroke(dp(1), 0x88E6F6FF.toInt())
+            }
+        }
+        featured.addView(emblem, LinearLayout.LayoutParams(dp(150), dp(132)).apply {
+            leftMargin = dp(24)
+        })
+        body.addView(featured, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, dp(202)
+        ).apply { bottomMargin = dp(22) })
+
+        if (recent.isNotEmpty()) {
+            addSectionTitle("Продолжить", "Недавно запущенные приложения")
+            addAppRow(recent)
+        }
+        if (favorites.isNotEmpty()) {
+            addSectionTitle("Избранное", "Ваши быстрые запуски")
+            addAppRow(favorites)
+        }
+        addSectionTitle("Приложения", "Все установленные приложения")
         if (all.isEmpty()) {
-            addInfoCard("Пока нет приложений", "Установленные приложения с ярлыками появятся здесь.")
+            addInfoCard("Пока нет приложений", "Приложения с ярлыками запуска появятся здесь автоматически.")
         } else {
-            addAppRow(all.take(16))
+            addAppRow(all.take(18))
+        }
+        if (games.isNotEmpty()) {
+            addSectionTitle("Игры", "Игры, установленные на телевизоре")
+            addAppRow(games.take(14))
         }
     }
 
