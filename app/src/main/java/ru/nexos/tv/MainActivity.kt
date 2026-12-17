@@ -50,8 +50,8 @@ class MainActivity : Activity() {
     private val ticker = object : Runnable {
         override fun run() {
             if (!isFinishing) {
-                clock.text = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())
-                date.text = SimpleDateFormat("EEEE, d MMMM", Locale("ru")).format(Date())
+                clock.text = latestWeather?.localTime ?: SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())
+                date.text = latestWeather?.localDate ?: SimpleDateFormat("EEEE, d MMMM", Locale("ru")).format(Date())
                 updateCityBackdrop()
                 handler.postDelayed(this, 30_000L)
             }
@@ -72,7 +72,9 @@ class MainActivity : Activity() {
         handler.post(ticker)
         weatherManager = CityWeatherManager(this) { result ->
             latestWeather = result
-            cityWeather.text = "⌖  ${result.city}   •   ${result.temperature}   •   ${result.description}   •   ☀ ${result.sunrise}  /  ☾ ${result.sunset}"
+            cityWeather.text = "⌖ ${result.city} • ${result.temperature} • ${result.description} • ☀ ${result.sunrise} ☾ ${result.sunset}"
+            clock.text = result.localTime
+            date.text = result.localDate
             updateCityBackdrop()
         }
         val hasLocation = checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED ||
@@ -114,6 +116,8 @@ class MainActivity : Activity() {
             setTextColor(0xFF9FB5D2.toInt())
         })
         header.addView(brandBox, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        cityWeather = TextView(this).apply { text = "Определяем город и погоду…"; textSize = 11f; setTextColor(0xFFD8E8F8.toInt()); gravity = Gravity.END; maxLines = 1 }
+        header.addView(cityWeather, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.4f))
 
         val timePanel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -229,9 +233,9 @@ class MainActivity : Activity() {
     }
 
     private fun updateCityBackdrop() {
-        val now = java.util.Calendar.getInstance()
-        val current = now.get(java.util.Calendar.HOUR_OF_DAY) * 60 + now.get(java.util.Calendar.MINUTE)
         val data = latestWeather
+        val time = data?.localTime
+        val current = if (time != null && time.length >= 5) (time.substring(0, 2).toIntOrNull() ?: 12) * 60 + (time.substring(3, 5).toIntOrNull() ?: 0) else { val now = java.util.Calendar.getInstance(); now.get(java.util.Calendar.HOUR_OF_DAY) * 60 + now.get(java.util.Calendar.MINUTE) }
         fun toMinutes(value: String?): Int? {
             if (value == null || value.length < 5) return null
             val h = value.substring(0, 2).toIntOrNull() ?: return null
