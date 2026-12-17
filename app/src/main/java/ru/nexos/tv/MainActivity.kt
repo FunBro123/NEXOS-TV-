@@ -221,7 +221,7 @@ class MainActivity : Activity() {
         addSectionTitle("Все приложения", "Сервисы, установленные на телевизоре")
         if (all.isNotEmpty()) addAppRow(all.take(20)) else addInfoCard("Приложения не найдены", "Установленные приложения появятся здесь.")
         if (games.isNotEmpty()) { addSectionTitle("Игры", "Игры на вашем телевизоре"); addAppRow(games.take(14)) }
-        addSectionTitle("Рекомендации", "Постеры сериалов и подборки по жанрам")
+        addSectionTitle("Рекомендации", "Постеры и тематические подборки")
         catalogRows = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         body.addView(catalogRows, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         if (catalogLoaded) renderCatalogRows() else {
@@ -327,7 +327,7 @@ class MainActivity : Activity() {
                     val summary = show.summary.ifBlank { "Описание пока недоступно." }
                     AlertDialog.Builder(this@MainActivity)
                         .setTitle(show.name)
-                        .setMessage("$genres\nРейтинг: \${show.rating}\n\n$summary\n\nКаталог показывает информацию о сериале. Для просмотра откройте подходящий установленный видеосервис.")
+                        .setMessage("$genres\nРейтинг: ${show.rating}\n\n$summary\n\nКаталог показывает информацию о сериале. Для просмотра откройте подходящий установленный видеосервис.")
                         .setPositiveButton("OK", null)
                         .show()
                 }
@@ -495,7 +495,7 @@ class MainActivity : Activity() {
         addActionTile(grid, "О NEXOS TV", "ⓘ", "Информация о приложении") {
             AlertDialog.Builder(this)
                 .setTitle("NEXOS TV")
-                .setMessage("Лёгкая домашняя оболочка для Android TV. Не заменяет Android и не изменяет системные разделы. Версия 1.6.0.")
+                .setMessage("Лёгкая домашняя оболочка для Android TV. Не заменяет Android и не изменяет системные разделы. Версия 1.7.0.")
                 .setPositiveButton("Закрыть", null)
                 .show()
         }
