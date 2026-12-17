@@ -40,6 +40,7 @@ class TvCatalogManager {
                     if (imageUrl.isBlank() || imageUrl == "null") continue
                     val genresArray = item.optJSONArray("genres") ?: JSONArray()
                     val genres = (0 until genresArray.length()).mapNotNull { genresArray.optString(it).takeIf { value -> value.isNotBlank() } }
+                    if (genres.none { it.equals("Children", true) || it.equals("Family", true) || it.equals("Animation", true) }) continue
                     val summary = item.optString("summary").replace(Regex("<[^>]*>"), " ").replace("&amp;", "&").replace("&quot;", "\"").trim()
                     val rating = item.optJSONObject("rating")?.optDouble("average", 0.0) ?: 0.0
                     shows.add(TvShow(item.optInt("id"), item.optString("name", "Без названия"), genres, summary, imageUrl, if (rating > 0) String.format(java.util.Locale.US, "%.1f", rating) else "—"))
