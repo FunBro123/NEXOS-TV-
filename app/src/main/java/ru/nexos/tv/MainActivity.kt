@@ -454,7 +454,7 @@ class MainActivity : Activity() {
         addActionTile(grid, "О NEXOS TV", "ⓘ", "Информация о приложении") {
             AlertDialog.Builder(this)
                 .setTitle("NEXOS TV")
-                .setMessage("Лёгкая домашняя оболочка для Android TV. Не заменяет Android и не изменяет системные разделы. Версия 1.4.0.")
+                .setMessage("Лёгкая домашняя оболочка для Android TV. Не заменяет Android и не изменяет системные разделы. Версия 1.6.0.")
                 .setPositiveButton("Закрыть", null)
                 .show()
         }
