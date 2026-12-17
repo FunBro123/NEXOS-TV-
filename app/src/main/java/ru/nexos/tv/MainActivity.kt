@@ -103,14 +103,14 @@ class MainActivity : Activity() {
         }
         val brandBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         brandBox.addView(TextView(this).apply {
-            text = "NEXOS"
-            textSize = 30f
+            text = "⌕  Поиск"
+            textSize = 22f
             letterSpacing = 0.20f
             setTextColor(Color.WHITE)
             typeface = Typeface.create("sans-serif-black", Typeface.NORMAL)
         })
         brandBox.addView(TextView(this).apply {
-            text = "TV  •  YOUR ENTERTAINMENT SPACE"
+            text = "NEXOS TV"
             textSize = 9f
             letterSpacing = 0.19f
             setTextColor(0xFF9FB5D2.toInt())
@@ -145,7 +145,7 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER_VERTICAL
             setPadding(0, dp(22), 0, dp(20))
         }
-        listOf("Главная", "Приложения", "Игры", "Настройки").forEach { label ->
+        listOf("Главная", "Покупки", "Приложения", "Игры", "Настройки").forEach { label ->
             nav.addView(navButton(label), LinearLayout.LayoutParams(dp(154), dp(50)).apply {
                 rightMargin = dp(12)
             })
@@ -184,7 +184,7 @@ class MainActivity : Activity() {
     private fun showSection() {
         body.removeAllViews()
         nav.children().forEachIndexed { index, view ->
-            val label = listOf("Главная", "Приложения", "Игры", "Настройки")[index]
+            val label = listOf("Главная", "Покупки", "Приложения", "Игры", "Настройки")[index]
             view.background = glass(section == label || view.hasFocus())
         }
         when (section) {
