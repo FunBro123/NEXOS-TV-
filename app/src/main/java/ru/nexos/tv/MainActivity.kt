@@ -32,6 +32,9 @@ class MainActivity : Activity() {
     private lateinit var body: LinearLayout
     private lateinit var clock: TextView
     private lateinit var date: TextView
+    private lateinit var cityWeather: TextView
+    private var weatherManager: CityWeatherManager? = null
+    private var latestWeather: CityWeather? = null
     private lateinit var nav: LinearLayout
     private var section = "Главная"
     private var themeIndex = 0
@@ -49,6 +52,7 @@ class MainActivity : Activity() {
             if (!isFinishing) {
                 clock.text = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())
                 date.text = SimpleDateFormat("EEEE, d MMMM", Locale("ru")).format(Date())
+                updateCityBackdrop()
                 handler.postDelayed(this, 30_000L)
             }
         }
@@ -66,10 +70,20 @@ class MainActivity : Activity() {
         buildShell()
         showSection()
         handler.post(ticker)
+        weatherManager = CityWeatherManager(this) { result ->
+            latestWeather = result
+            cityWeather.text = "⌖  ${result.city}   •   ${result.temperature}   •   ${result.description}   •   ☀ ${result.sunrise}  /  ☾ ${result.sunset}"
+            updateCityBackdrop()
+        }
+        val hasLocation = checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED ||
+            checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        if (hasLocation) weatherManager?.refresh()
+        else requestPermissions(arrayOf(android.Manifest.permission.ACCESS_COARSE_LOCATION, android.Manifest.permission.ACCESS_FINE_LOCATION), 410)
     }
 
     override fun onDestroy() {
         handler.removeCallbacks(ticker)
+        weatherManager?.close()
         super.onDestroy()
     }
 
@@ -216,6 +230,13 @@ class MainActivity : Activity() {
             setTextColor(Color.WHITE)
             setPadding(0, dp(7), 0, dp(7))
         })
+        cityWeather = TextView(this).apply {
+            text = "⌖  Определяем город и погоду…"
+            textSize = 12f
+            setTextColor(0xFFEAF4FF.toInt())
+            setPadding(0, dp(4), 0, dp(2))
+        }
+        featuredText.addView(cityWeather)
         featuredText.addView(TextView(this).apply {
             text = "Быстрый доступ к приложениям, играм и избранному"
             textSize = 13f
@@ -294,6 +315,36 @@ class MainActivity : Activity() {
             addSectionTitle("Игры", "Игры, установленные на телевизоре")
             addAppRow(games.take(14))
         }
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == 410 && grantResults.any { it == android.content.pm.PackageManager.PERMISSION_GRANTED }) {
+            weatherManager?.refresh()
+        } else if (requestCode == 410) {
+            cityWeather.text = "Геолокация отключена — можно включить доступ в настройках Android"
+        }
+    }
+
+    private fun updateCityBackdrop() {
+        val now = java.util.Calendar.getInstance()
+        val current = now.get(java.util.Calendar.HOUR_OF_DAY) * 60 + now.get(java.util.Calendar.MINUTE)
+        val data = latestWeather
+        fun toMinutes(value: String?): Int? {
+            if (value == null || value.length < 5) return null
+            val h = value.substring(0, 2).toIntOrNull() ?: return null
+            val m = value.substring(3, 5).toIntOrNull() ?: return null
+            return h * 60 + m
+        }
+        val sunrise = toMinutes(data?.sunrise)
+        val sunset = toMinutes(data?.sunset)
+        val phase = when {
+            sunrise != null && current in (sunrise - 50)..(sunrise + 40) -> "Рассвет"
+            sunset != null && current in (sunset - 50)..(sunset + 40) -> "Закат"
+            current >= (sunset ?: 19 * 60) || current < (sunrise ?: 6 * 60) -> "Ночь"
+            else -> "День"
+        }
+        root.background = CityBackdropDrawable(phase, (data?.weatherCode ?: 0) >= 2)
     }
 
     private fun addAppRow(apps: List<ResolveInfo>) {
@@ -399,7 +450,7 @@ class MainActivity : Activity() {
         addActionTile(grid, "О NEXOS TV", "ⓘ", "Информация о приложении") {
             AlertDialog.Builder(this)
                 .setTitle("NEXOS TV")
-                .setMessage("Лёгкая домашняя оболочка для Android TV. Не заменяет Android и не изменяет системные разделы. Версия 1.3.0.")
+                .setMessage("Лёгкая домашняя оболочка для Android TV. Не заменяет Android и не изменяет системные разделы. Версия 1.4.0.")
                 .setPositiveButton("Закрыть", null)
                 .show()
         }
