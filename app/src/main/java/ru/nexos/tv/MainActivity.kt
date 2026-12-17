@@ -253,7 +253,7 @@ class MainActivity : Activity() {
             return
         }
         addPosterShelf(target, "Популярные сериалы", catalogShows.take(16))
-        val genres = listOf("Drama" to "Драмы", "Comedy" to "Комедии", "Science-Fiction" to "Фантастика", "Anime" to "Аниме", "Children" to "Для всей семьи")
+        val genres = listOf("Children" to "Детские сериалы", "Family" to "Для всей семьи", "Animation" to "Мультсериалы")
         genres.forEach { (genre, title) ->
             val matching = catalogShows.filter { show -> show.genres.any { it.equals(genre, true) } }.take(14)
             if (matching.isNotEmpty()) addPosterShelf(target, title, matching)
