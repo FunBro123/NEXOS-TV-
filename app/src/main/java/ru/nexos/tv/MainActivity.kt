@@ -74,6 +74,7 @@ class MainActivity : Activity() {
             or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY)
         buildShell()
         showSection()
+        if (!prefs.getBoolean("first_run_completed", false)) handler.postDelayed({ showFavoriteAppSetup() }, 500)
         handler.post(ticker)
         weatherManager = CityWeatherManager(this) { result ->
             latestWeather = result
@@ -233,6 +234,45 @@ class MainActivity : Activity() {
                 }
             }
         }
+    }
+
+    private fun showMovies() {
+        addSectionTitle("Фильмы", "Детские фильмы и подборки для всей семьи")
+        catalogRows = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        body.addView(catalogRows)
+        if (catalogLoaded) renderCatalogRows() else {
+            addCatalogStatus("Обновляем каталог…")
+            catalogManager.load { shows ->
+                runOnUiThread {
+                    catalogLoaded = true
+                    catalogShows = shows
+                    if (section == "Фильмы") renderCatalogRows()
+                }
+            }
+        }
+    }
+
+    private fun showFavoriteAppSetup() {
+        val apps = installedApps()
+        if (apps.isEmpty()) {
+            prefs.edit().putBoolean("first_run_completed", true).apply()
+            return
+        }
+        val labels = apps.map { it.loadLabel(packageManager).toString() }.toTypedArray()
+        val selected = BooleanArray(apps.size)
+        AlertDialog.Builder(this)
+            .setTitle("Выберите любимые приложения")
+            .setMessage("Отметьте приложения, которые хотите видеть на главном экране.")
+            .setMultiChoiceItems(labels, selected) { _, which, checked -> selected[which] = checked }
+            .setPositiveButton("Готово") { _, _ ->
+                val favorites = apps.indices.filter { selected[it] }
+                    .map { apps[it].activityInfo.packageName }.toSet()
+                prefs.edit().putStringSet("favorites", favorites)
+                    .putBoolean("first_run_completed", true).apply()
+                showSection()
+            }
+            .setCancelable(false)
+            .show()
     }
 
     private fun addCatalogStatus(message: String) {
