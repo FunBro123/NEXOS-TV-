@@ -29,16 +29,21 @@ class CityWeatherManager(private val activity: Activity, private val onResult: (
     private val locationManager = activity.getSystemService(Context.LOCATION_SERVICE) as LocationManager
 
     fun refresh() {
-        if (activity.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED &&
-            activity.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) return
+        val hasPermission =
+            activity.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
+            activity.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
         executor.execute {
             try {
+                if (!hasPermission) {
+                    loadFromIp()
+                    return@execute
+                }
                 var best: Location? = null
                 for (provider in locationManager.getProviders(true)) {
                     val candidate = try { locationManager.getLastKnownLocation(provider) } catch (_: Exception) { null }
                     if (candidate != null && (best == null || candidate.time > best!!.time)) best = candidate
                 }
-                if (best != null) {
+                if (best != null && System.currentTimeMillis() - best!!.time < 24L * 60L * 60L * 1000L) {
                     val location = best!!
                     load(location.latitude, location.longitude, cityFromCoordinates(location))
                 } else {
