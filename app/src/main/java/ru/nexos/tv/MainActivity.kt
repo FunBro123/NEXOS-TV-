@@ -414,7 +414,7 @@ class MainActivity : Activity() {
         val tile = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            setPadding(dp(10), dp(13), dp(10), dp(11))
+            setPadding(dp(7), dp(5), dp(7), dp(5))
             background = glass(false)
             isFocusable = true
             isFocusableInTouchMode = true
@@ -426,7 +426,7 @@ class MainActivity : Activity() {
                 GradientDrawable.Orientation.TL_BR,
                 intArrayOf(0x557DAEDC, 0x223A5A80)
             ).apply {
-                cornerRadius = dp(20).toFloat()
+                cornerRadius = dp(15).toFloat()
                 setStroke(dp(1), 0x447EA7D8)
             }
         }
@@ -434,18 +434,18 @@ class MainActivity : Activity() {
             setImageDrawable(info.loadIcon(packageManager))
             scaleType = ImageView.ScaleType.FIT_CENTER
         }
-        iconPlate.addView(icon, LinearLayout.LayoutParams(dp(52), dp(52)))
-        tile.addView(iconPlate, LinearLayout.LayoutParams(dp(86), dp(86)))
+        iconPlate.addView(icon, LinearLayout.LayoutParams(dp(38), dp(38)))
+        tile.addView(iconPlate, LinearLayout.LayoutParams(dp(58), dp(58)))
         tile.addView(TextView(this).apply {
             text = info.loadLabel(packageManager).toString()
-            textSize = 14f
+            textSize = 11f
             gravity = Gravity.CENTER
             setTextColor(Color.WHITE)
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
             maxLines = 2
             ellipsize = android.text.TextUtils.TruncateAt.END
             setPadding(0, dp(9), 0, 0)
-        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(40)))
+        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(30)))
         tile.setOnFocusChangeListener { v, focused ->
             v.background = glass(focused)
             v.animate().scaleX(if (focused) 1.045f else 1f)
