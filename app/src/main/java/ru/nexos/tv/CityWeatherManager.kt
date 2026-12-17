@@ -13,7 +13,16 @@ import java.net.URL
 import java.util.Locale
 import java.util.concurrent.Executors
 
-data class CityWeather(val city: String, val temperature: String, val description: String, val sunrise: String, val sunset: String, val weatherCode: Int)
+data class CityWeather(
+    val city: String,
+    val temperature: String,
+    val description: String,
+    val sunrise: String,
+    val sunset: String,
+    val weatherCode: Int,
+    val localTime: String,
+    val localDate: String
+)
 
 class CityWeatherManager(private val activity: Activity, private val onResult: (CityWeather) -> Unit) {
     private val executor = Executors.newSingleThreadExecutor()
@@ -29,23 +38,49 @@ class CityWeatherManager(private val activity: Activity, private val onResult: (
                     val candidate = try { locationManager.getLastKnownLocation(provider) } catch (_: Exception) { null }
                     if (candidate != null && (best == null || candidate.time > best!!.time)) best = candidate
                 }
-                best?.let { load(it) }
-            } catch (_: Exception) { }
+                if (best != null) {
+                    val location = best!!
+                    load(location.latitude, location.longitude, cityFromCoordinates(location))
+                } else {
+                    loadFromIp()
+                }
+            } catch (_: Exception) {
+                try { loadFromIp() } catch (_: Exception) { }
+            }
         }
     }
 
-    private fun load(location: Location) {
+    private fun cityFromCoordinates(location: Location): String {
+        return try {
+            val geocoder = Geocoder(activity, Locale.getDefault())
+            @Suppress("DEPRECATION")
+            val address = geocoder.getFromLocation(location.latitude, location.longitude, 1)?.firstOrNull()
+            address?.locality ?: address?.subAdminArea ?: address?.adminArea ?: "Ваш район"
+        } catch (_: Exception) { "Ваш район" }
+    }
+
+    private fun loadFromIp() {
+        val connection = (URL("https://ipapi.co/json/").openConnection() as HttpURLConnection).apply {
+            connectTimeout = 7000
+            readTimeout = 7000
+            requestMethod = "GET"
+        }
+        val json = JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
+        connection.disconnect()
+        val lat = json.optDouble("latitude", Double.NaN)
+        val lon = json.optDouble("longitude", Double.NaN)
+        if (!lat.isNaN() && !lon.isNaN()) {
+            val city = json.optString("city").ifBlank { json.optString("region").ifBlank { "Ваш регион" } }
+            load(lat, lon, city)
+        }
+    }
+
+    private fun load(latitude: Double, longitude: Double, city: String) {
         try {
-            val city = try {
-                val geocoder = Geocoder(activity, Locale.getDefault())
-                @Suppress("DEPRECATION")
-                val address = geocoder.getFromLocation(location.latitude, location.longitude, 1)?.firstOrNull()
-                address?.locality ?: address?.subAdminArea ?: address?.adminArea ?: "Ваш район"
-            } catch (_: Exception) { "Ваш район" }
-            val endpoint = "https://api.open-meteo.com/v1/forecast?latitude=\${location.latitude}&longitude=\${location.longitude}&current=temperature_2m,weather_code&daily=sunrise,sunset&timezone=auto&forecast_days=1"
+            val endpoint = "https://api.open-meteo.com/v1/forecast?latitude=$latitude&longitude=$longitude&current=temperature_2m,weather_code&daily=sunrise,sunset&timezone=auto&forecast_days=1"
             val connection = (URL(endpoint).openConnection() as HttpURLConnection).apply {
-                connectTimeout = 8000
-                readTimeout = 8000
+                connectTimeout = 10000
+                readTimeout = 10000
                 requestMethod = "GET"
             }
             val json = JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
@@ -56,7 +91,12 @@ class CityWeatherManager(private val activity: Activity, private val onResult: (
             val temp = current.optDouble("temperature_2m", 0.0).toInt()
             val sunrise = daily.getJSONArray("sunrise").optString(0).takeLast(5)
             val sunset = daily.getJSONArray("sunset").optString(0).takeLast(5)
-            activity.runOnUiThread { onResult(CityWeather(city, "$temp°C", description(code), sunrise, sunset, code)) }
+            val localDateTime = current.optString("time")
+            val localDate = if (localDateTime.length >= 16) localDateTime.substring(0, 10) else ""
+            val localTime = if (localDateTime.length >= 16) localDateTime.substring(11, 16) else "--:--"
+            activity.runOnUiThread {
+                onResult(CityWeather(city, "$temp°C", description(code), sunrise, sunset, code, localTime, localDate))
+            }
         } catch (_: Exception) { }
     }
 
@@ -72,5 +112,6 @@ class CityWeatherManager(private val activity: Activity, private val onResult: (
         95, 96, 99 -> "Гроза"
         else -> "Погода"
     }
+
     fun close() { executor.shutdownNow() }
 }
