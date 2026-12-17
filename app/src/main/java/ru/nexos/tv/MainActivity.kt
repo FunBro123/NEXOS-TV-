@@ -151,7 +151,7 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER_VERTICAL
             setPadding(0, dp(22), 0, dp(20))
         }
-        listOf("Главная", "Покупки", "Приложения", "Игры", "Настройки").forEach { label ->
+        listOf("Главная", "Фильмы", "Приложения", "Игры", "Настройки").forEach { label ->
             nav.addView(navButton(label), LinearLayout.LayoutParams(dp(154), dp(50)).apply {
                 rightMargin = dp(12)
             })
@@ -184,16 +184,17 @@ class MainActivity : Activity() {
         elevation = dp(1).toFloat()
         background = glass(section == label)
         setOnClickListener { section = label; showSection() }
-        setOnFocusChangeListener { v, focused -> v.background = glass(focused || section == label) }
+        setOnFocusChangeListener { v, focused -> v.background = glass(focused || section == label); if (focused && section != label) { section = label; showSection() } }
     }
 
     private fun showSection() {
         body.removeAllViews()
         nav.children().forEachIndexed { index, view ->
-            val label = listOf("Главная", "Покупки", "Приложения", "Игры", "Настройки")[index]
+            val label = listOf("Главная", "Фильмы", "Приложения", "Игры", "Настройки")[index]
             view.background = glass(section == label || view.hasFocus())
         }
         when (section) {
+            "Фильмы" -> showMovies()
             "Приложения" -> showApplications(false)
             "Игры" -> showApplications(true)
             "Настройки" -> showSettings()
