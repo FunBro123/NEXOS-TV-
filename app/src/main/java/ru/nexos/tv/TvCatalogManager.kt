@@ -1,79 +1,60 @@
 package ru.nexos.tv
 
-import android.graphics.Bitmap
-import android.graphics.BitmapFactory
-import org.json.JSONArray
-import java.net.HttpURLConnection
-import java.net.URL
 import java.util.concurrent.Executors
 
-data class TvShow(
+data class TvMovie(
     val id: Int,
     val name: String,
-    val genres: List<String>,
-    val summary: String,
-    val imageUrl: String,
-    val rating: String
+    val category: String,
+    val genre: String,
+    val age: String,
+    val rating: String,
+    val description: String
 )
 
 class TvCatalogManager {
-    private val executor = Executors.newFixedThreadPool(3)
-    private val imageCache = object : LinkedHashMap<String, Bitmap>(32, 0.75f, true) {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Bitmap>?): Boolean = size > 40
+    private val executor = Executors.newSingleThreadExecutor()
+
+    // Стартовая редакционная подборка детских и семейных фильмов.
+    // Данные не копируются автоматически с PREMIER: у сервиса нет открытого
+    // публичного API каталога, а пользовательское соглашение ограничивает
+    // автоматизированный сбор материалов сайта.
+    private val movies = listOf(
+        TvMovie(1, "Чебурашка", "Семейные фильмы", "Комедия, семейный", "6+", "8.5",
+            "История о необычном ушастом госте, который появляется в приморском городе и меняет жизнь людей вокруг себя."),
+        TvMovie(2, "Чебурашка 2", "Семейные фильмы", "Приключения, семейный", "6+", "8.5",
+            "Продолжение приключений Чебурашки и его друзей. Семье предстоит снова действовать сообща."),
+        TvMovie(3, "Моя ужасная сестра", "Семейные фильмы", "Комедия", "6+", "8.6",
+            "Две девочки из разных семей учатся жить вместе, находить общий язык и принимать друг друга."),
+        TvMovie(4, "Моя ужасная сестра 2", "Семейные фильмы", "Комедия", "6+", "8.0",
+            "Новые семейные приключения и испытания для сестёр, которым снова приходится договариваться."),
+        TvMovie(5, "Чук и Гек. Большое приключение", "Приключения", "Приключения, семейный", "6+", "7.6",
+            "Два брата отправляются с мамой в зимнее путешествие к отцу и оказываются в настоящей снежной истории."),
+        TvMovie(6, "Денискины рассказы", "Семейные фильмы", "Комедия", "6+", "8.6",
+            "Добрые и смешные истории о школьнике Дениске, его друзьях, семье и повседневных открытиях."),
+        TvMovie(7, "Не одна дома", "Семейные фильмы", "Комедия, приключения", "6+", "8.2",
+            "Детская комедия о самостоятельности, неожиданных ситуациях и смекалке."),
+        TvMovie(8, "Чижик-Пыжик возвращается", "Приключения", "Приключения, детектив", "6+", "7.9",
+            "Юные герои берутся за расследование и отправляются на поиски ответа на загадку."),
+        TvMovie(9, "Артек. Большое путешествие", "Приключения", "Комедия, приключения", "6+", "7.9",
+            "Приключенческая история о ребятах, лагере и необычном путешествии во времени."),
+        TvMovie(10, "Легенды Орлёнка", "Приключения", "Комедия, приключения", "6+", "7.9",
+            "История о дружбе, командной работе и приключениях ребят в детском лагере."),
+        TvMovie(11, "Финист. Первый богатырь", "Сказки и фэнтези", "Сказка, приключения", "6+", "8.6",
+            "Сказочное приключение о богатыре Финисте, которому предстоит отправиться в опасное путешествие."),
+        TvMovie(12, "Эрнест и Селестина: Новые приключения", "Мультфильмы", "Мультфильм, семейный", "6+", "9.0",
+            "Медведь Эрнест и мышка Селестина отправляются домой и попадают в череду добрых приключений."),
+        TvMovie(13, "Три разбойника и лев", "Мультфильмы", "Мультфильм, семейный", "6+", "8.0",
+            "Мультфильм о необычной компании, дружбе и приключениях, которые меняют героев."),
+        TvMovie(14, "Пингвинёнок Пороро. Пираты Острова сокровищ", "Мультфильмы", "Мультфильм, приключения", "0+", "8.3",
+            "Пороро и его друзья отправляются на остров сокровищ и встречают пиратов.")
+    )
+
+    fun load(onResult: (List<TvMovie>) -> Unit) {
+        executor.execute { onResult(movies) }
     }
 
-    fun load(onResult: (List<TvShow>) -> Unit) {
-        executor.execute {
-            try {
-                val connection = (URL("https://api.tvmaze.com/shows?page=0").openConnection() as HttpURLConnection).apply {
-                    connectTimeout = 9000
-                    readTimeout = 12000
-                    requestMethod = "GET"
-                }
-                val array = JSONArray(connection.inputStream.bufferedReader().use { it.readText() })
-                connection.disconnect()
-                val shows = ArrayList<TvShow>()
-                for (i in 0 until array.length()) {
-                    val item = array.optJSONObject(i) ?: continue
-                    val image = item.optJSONObject("image")
-                    val imageUrl = image?.optString("medium").orEmpty()
-                    if (imageUrl.isBlank() || imageUrl == "null") continue
-                    val genresArray = item.optJSONArray("genres") ?: JSONArray()
-                    val genres = (0 until genresArray.length()).mapNotNull { genresArray.optString(it).takeIf { value -> value.isNotBlank() } }
-                    if (genres.none { it.equals("Children", true) || it.equals("Family", true) || it.equals("Animation", true) }) continue
-                    val summary = item.optString("summary").replace(Regex("<[^>]*>"), " ").replace("&amp;", "&").replace("&quot;", "\"").trim()
-                    val rating = item.optJSONObject("rating")?.optDouble("average", 0.0) ?: 0.0
-                    shows.add(TvShow(item.optInt("id"), item.optString("name", "Без названия"), genres, summary, imageUrl, if (rating > 0) String.format(java.util.Locale.US, "%.1f", rating) else "—"))
-                }
-                onResult(shows)
-            } catch (_: Exception) {
-                onResult(emptyList())
-            }
-        }
+    fun close() {
+        executor.shutdownNow()
     }
-
-    fun loadImage(url: String, onResult: (Bitmap?) -> Unit) {
-        synchronized(imageCache) {
-            val cached = imageCache[url]
-            if (cached != null) {
-                onResult(cached)
-                return
-            }
-        }
-        executor.execute {
-            val bitmap = try {
-                val connection = (URL(url).openConnection() as HttpURLConnection).apply {
-                    connectTimeout = 7000
-                    readTimeout = 9000
-                }
-                val result = connection.inputStream.use { BitmapFactory.decodeStream(it) }
-                connection.disconnect()
-                result
-            } catch (_: Exception) { null }
-            if (bitmap != null) synchronized(imageCache) { imageCache[url] = bitmap }
-            onResult(bitmap)
-        }
-    }
-
-    fun close() { executor.shutdownNow() }
 }
