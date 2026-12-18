@@ -38,7 +38,7 @@ class MainActivity : Activity() {
     private var latestWeather: CityWeather? = null
     private val catalogManager by lazy { TvCatalogManager() }
     private var catalogLoaded = false
-    private var catalogShows: List<TvShow> = emptyList()
+    private var catalogShows: List<TvMovie> = emptyList()
     private var catalogRows: LinearLayout? = null
     private lateinit var nav: LinearLayout
     private var section = "Главная"
@@ -221,7 +221,7 @@ class MainActivity : Activity() {
         addSectionTitle("Все приложения", "Сервисы, установленные на телевизоре")
         if (all.isNotEmpty()) addAppRow(all.take(20)) else addInfoCard("Приложения не найдены", "Установленные приложения появятся здесь.")
         if (games.isNotEmpty()) { addSectionTitle("Игры", "Игры на вашем телевизоре"); addAppRow(games.take(14)) }
-        addSectionTitle("Рекомендации", "Постеры и тематические подборки")
+        addSectionTitle("Для всей семьи", "Детские фильмы, мультфильмы и приключения")
         catalogRows = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         body.addView(catalogRows, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         if (catalogLoaded) renderCatalogRows() else {
@@ -237,7 +237,7 @@ class MainActivity : Activity() {
     }
 
     private fun showMovies() {
-        addSectionTitle("Фильмы", "Детские фильмы и подборки для всей семьи")
+        addSectionTitle("Фильмы", "Детские и семейные фильмы на русском языке")
         catalogRows = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         body.addView(catalogRows)
         if (catalogLoaded) renderCatalogRows() else {
@@ -290,28 +290,38 @@ class MainActivity : Activity() {
         val target = catalogRows ?: return
         target.removeAllViews()
         if (catalogShows.isEmpty()) {
-            addCatalogStatus("Не удалось загрузить каталог. Проверьте подключение к интернету.")
+            addCatalogStatus("Подборка пока недоступна.")
             return
         }
-        addPosterShelf(target, "Популярные сериалы", catalogShows.take(16))
-        val genres = listOf("Children" to "Детские сериалы", "Family" to "Для всей семьи", "Animation" to "Мультсериалы")
-        genres.forEach { (genre, title) ->
-            val matching = catalogShows.filter { show -> show.genres.any { it.equals(genre, true) } }.take(14)
-            if (matching.isNotEmpty()) addPosterShelf(target, title, matching)
+
+        val categories = listOf(
+            "Семейные фильмы",
+            "Приключения",
+            "Мультфильмы",
+            "Сказки и фэнтези"
+        )
+        categories.forEach { category ->
+            val items = catalogShows.filter { it.category == category }
+            if (items.isNotEmpty()) addPosterShelf(target, category, items)
         }
+        target.addView(TextView(this).apply {
+            text = "Подборка PREMIER • названия и описания на русском. Наличие фильма в подписке проверяйте в самом сервисе."
+            textSize = 10f
+            setTextColor(0xFF9FB5D2.toInt())
+            setPadding(dp(4), dp(12), dp(4), dp(8))
+        })
     }
 
-    private fun addPosterShelf(target: LinearLayout, title: String, shows: List<TvShow>) {
-        val heading = TextView(this).apply {
+    private fun addPosterShelf(target: LinearLayout, title: String, movies: List<TvMovie>) {
+        target.addView(TextView(this).apply {
             text = title
             textSize = 18f
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
             setTextColor(Color.WHITE)
             setPadding(0, dp(12), 0, dp(8))
-        }
-        target.addView(heading)
+        })
         val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        shows.forEach { show ->
+        movies.forEach { movie ->
             val card = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 background = glass(false)
@@ -320,46 +330,92 @@ class MainActivity : Activity() {
                 isFocusableInTouchMode = true
                 setOnFocusChangeListener { v, focused ->
                     v.background = glass(focused)
-                    v.animate().scaleX(if (focused) 1.04f else 1f).scaleY(if (focused) 1.04f else 1f).setDuration(120).start()
+                    v.animate().scaleX(if (focused) 1.04f else 1f)
+                        .scaleY(if (focused) 1.04f else 1f).setDuration(120).start()
                 }
-                setOnClickListener {
-                    val genres = if (show.genres.isEmpty()) "Жанры не указаны" else show.genres.joinToString(" • ")
-                    val summary = show.summary.ifBlank { "Описание пока недоступно." }
-                    AlertDialog.Builder(this@MainActivity)
-                        .setTitle(show.name)
-                        .setMessage("$genres\nРейтинг: ${show.rating}\n\n$summary\n\nКаталог показывает информацию о сериале. Для просмотра откройте подходящий установленный видеосервис.")
-                        .setPositiveButton("OK", null)
-                        .show()
+                setOnClickListener { showMovieDetails(movie) }
+            }
+            val poster = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER
+                setPadding(dp(8), dp(8), dp(8), dp(8))
+                background = GradientDrawable(
+                    GradientDrawable.Orientation.TL_BR,
+                    intArrayOf(0xFF355C7D.toInt(), 0xFF243B55.toInt(), 0xFF152438.toInt())
+                ).apply {
+                    cornerRadius = dp(10).toFloat()
+                    setStroke(dp(1), 0x66D7EEFF)
                 }
+                addView(TextView(this@MainActivity).apply {
+                    text = movie.age
+                    textSize = 10f
+                    setTextColor(0xFFE4F2FF.toInt())
+                    gravity = Gravity.CENTER
+                })
+                addView(TextView(this@MainActivity).apply {
+                    text = movie.name
+                    textSize = 13f
+                    typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+                    setTextColor(Color.WHITE)
+                    gravity = Gravity.CENTER
+                    maxLines = 4
+                    ellipsize = android.text.TextUtils.TruncateAt.END
+                    setPadding(0, dp(8), 0, dp(4))
+                })
+                addView(TextView(this@MainActivity).apply {
+                    text = "★ ${movie.rating}"
+                    textSize = 11f
+                    setTextColor(0xFFFFD98A.toInt())
+                    gravity = Gravity.CENTER
+                })
             }
-            val poster = ImageView(this).apply {
-                scaleType = ImageView.ScaleType.CENTER_CROP
-                background = GradientDrawable().apply { setColor(0xFF17263A.toInt()); cornerRadius = dp(10).toFloat() }
-                tag = show.imageUrl
-            }
-            card.addView(poster, LinearLayout.LayoutParams(dp(112), dp(142)))
-            TextView(this).apply {
-                text = show.name
+            card.addView(poster, LinearLayout.LayoutParams(dp(132), dp(148)))
+            card.addView(TextView(this).apply {
+                text = movie.name
                 textSize = 11f
                 maxLines = 2
                 ellipsize = android.text.TextUtils.TruncateAt.END
                 setTextColor(Color.WHITE)
                 setPadding(dp(3), dp(6), dp(3), 0)
-                card.addView(this, LinearLayout.LayoutParams(dp(112), dp(34)))
-            }
-            catalogManager.loadImage(show.imageUrl) { bitmap ->
-                if (bitmap != null) runOnUiThread {
-                    if (poster.tag == show.imageUrl) poster.setImageBitmap(bitmap)
-                }
-            }
-            row.addView(card, LinearLayout.LayoutParams(dp(122), dp(190)).apply { rightMargin = dp(10) })
+            }, LinearLayout.LayoutParams(dp(132), dp(34)))
+            row.addView(card, LinearLayout.LayoutParams(dp(142), dp(194)).apply {
+                rightMargin = dp(10)
+            })
         }
         val horizontal = android.widget.HorizontalScrollView(this).apply {
             isHorizontalScrollBarEnabled = false
             overScrollMode = View.OVER_SCROLL_NEVER
             addView(row)
         }
-        target.addView(horizontal, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(194)))
+        target.addView(horizontal, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, dp(198)
+        ))
+    }
+
+    private fun showMovieDetails(movie: TvMovie) {
+        AlertDialog.Builder(this)
+            .setTitle(movie.name)
+            .setMessage("${movie.age} • ${movie.genre}\nРейтинг PREMIER: ${movie.rating}\n\n${movie.description}\n\nДоступность фильма зависит от региона и подписки. NEXOS TV не может подтвердить наличие фильма в каталоге сервиса без официального API.")
+            .setPositiveButton("Перейти к просмотру") { _, _ ->
+                AlertDialog.Builder(this)
+                    .setTitle("Где искать фильм?")
+                    .setItems(arrayOf("PREMIER", "Кинопоиск")) { _, which ->
+                        val url = if (which == 0) {
+                            "https://premier.one/collections/kino-dlja-detej"
+                        } else {
+                            "https://www.kinopoisk.ru/index.php?kp_query=" + android.net.Uri.encode(movie.name)
+                        }
+                        try {
+                            startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url)))
+                        } catch (_: Exception) {
+                            showMessage("Не удалось открыть сервис", "На телевизоре не найдено приложение или браузер для этой ссылки.")
+                        }
+                    }
+                    .setNegativeButton("Отмена", null)
+                    .show()
+            }
+            .setNegativeButton("Закрыть", null)
+            .show()
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
@@ -495,7 +551,7 @@ class MainActivity : Activity() {
         addActionTile(grid, "О NEXOS TV", "ⓘ", "Информация о приложении") {
             AlertDialog.Builder(this)
                 .setTitle("NEXOS TV")
-                .setMessage("Лёгкая домашняя оболочка для Android TV. Не заменяет Android и не изменяет системные разделы. Версия 1.7.0.")
+                .setMessage("Лёгкая домашняя оболочка для Android TV. Не заменяет Android и не изменяет системные разделы. Версия 1.8.0.")
                 .setPositiveButton("Закрыть", null)
                 .show()
         }
