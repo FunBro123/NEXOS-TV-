@@ -11,8 +11,8 @@ android {
         applicationId = "ru.nexos.tv"
         minSdk = 23
         targetSdk = 28
-        versionCode = 8
-        versionName = "1.7.0"
+        versionCode = 9
+        versionName = "1.8.0"
     }
 
     compileOptions {
