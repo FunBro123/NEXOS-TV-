@@ -24,9 +24,43 @@ data class CityWeather(
     val localDate: String
 )
 
-class CityWeatherManager(private val activity: Activity, private val onResult: (CityWeather) -> Unit) {
+class CityWeatherManager(private val activity: Activity, private val onResult: (CityWeather) -> Unit, private val onError: (String) -> Unit = {}) {
     private val executor = Executors.newSingleThreadExecutor()
     private val locationManager = activity.getSystemService(Context.LOCATION_SERVICE) as LocationManager
+
+    fun refreshForCity(cityName: String) {
+        val query = java.net.URLEncoder.encode(cityName.trim(), "UTF-8")
+        executor.execute {
+            try {
+                val url = URL("https://geocoding-api.open-meteo.com/v1/search?name=$query&count=1&language=ru&format=json")
+                val connection = (url.openConnection() as HttpURLConnection).apply {
+                    connectTimeout = 8000
+                    readTimeout = 8000
+                    requestMethod = "GET"
+                }
+                val json = JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
+                connection.disconnect()
+                val results = json.optJSONArray("results")
+                if (results == null || results.length() == 0) {
+                    activity.runOnUiThread { onError("Город «$cityName» не найден. Проверьте написание.") }
+                    return@execute
+                }
+                val place = results.getJSONObject(0)
+                val lat = place.optDouble("latitude", Double.NaN)
+                val lon = place.optDouble("longitude", Double.NaN)
+                val resolvedName = place.optString("name", cityName)
+                if (lat.isNaN() || lon.isNaN()) {
+                    activity.runOnUiThread { onError("Не удалось определить координаты города «$cityName».") }
+                    return@execute
+                }
+                val country = place.optString("country")
+                val label = if (country.isNotBlank()) "$resolvedName, $country" else resolvedName
+                load(lat, lon, label)
+            } catch (_: Exception) {
+                activity.runOnUiThread { onError("Не удалось загрузить погоду. Проверьте подключение к интернету.") }
+            }
+        }
+    }
 
     fun refresh() {
         val hasPermission =
