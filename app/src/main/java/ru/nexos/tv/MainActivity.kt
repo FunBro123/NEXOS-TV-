@@ -76,16 +76,20 @@ class MainActivity : Activity() {
         showSection()
         if (!prefs.getBoolean("first_run_completed", false)) handler.postDelayed({ showFavoriteAppSetup() }, 500)
         handler.post(ticker)
-        weatherManager = CityWeatherManager(this) { result ->
+        weatherManager = CityWeatherManager(this, { result ->
             latestWeather = result
             cityWeather.text = "⌖ ${result.city} • ${result.temperature} • ${result.description} • ☀ ${result.sunrise} ☾ ${result.sunset}"
             clock.text = result.localTime
             date.text = result.localDate
             updateCityBackdrop()
-        }
+        }, { error ->
+            cityWeather.text = error
+        })
+        val savedCity = prefs.getString("weather_city", "").orEmpty()
         val hasLocation = checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED ||
             checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED
-        if (hasLocation) weatherManager?.refresh()
+        if (savedCity.isNotBlank()) weatherManager?.refreshForCity(savedCity)
+        else if (hasLocation) weatherManager?.refresh()
         else requestPermissions(arrayOf(android.Manifest.permission.ACCESS_COARSE_LOCATION, android.Manifest.permission.ACCESS_FINE_LOCATION), 410)
     }
 
@@ -606,6 +610,31 @@ class MainActivity : Activity() {
         addAppGrid(apps)
     }
 
+    private fun chooseWeatherCity() {
+        val field = android.widget.EditText(this).apply {
+            hint = "Например, Москва"
+            setSingleLine(true)
+            setText(prefs.getString("weather_city", ""))
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Город для погоды и времени")
+            .setMessage("Укажите город вручную, если геолокация определяет его неправильно. Оставьте поле пустым, чтобы снова использовать автоматическое определение.")
+            .setView(field)
+            .setPositiveButton("Применить") { _, _ ->
+                val city = field.text.toString().trim()
+                prefs.edit().putString("weather_city", city).apply()
+                if (city.isBlank()) {
+                    cityWeather.text = "Определяем город по геолокации…"
+                    weatherManager?.refresh()
+                } else {
+                    cityWeather.text = "Ищем город «$city»…"
+                    weatherManager?.refreshForCity(city)
+                }
+            }
+            .setNegativeButton("Отмена", null)
+            .show()
+    }
+
     private fun showSettings() {
         addSectionTitle("Настройки NEXOS TV", "Лёгкая тема без постоянного размытия — для меньшей нагрузки на телевизор")
         val grid = newGrid()
@@ -622,6 +651,7 @@ class MainActivity : Activity() {
         addActionTile(grid, "Быстрые настройки", "☷", "Сеть и системные панели") { openQuickSettings() }
         addActionTile(grid, "Экран и изображение", "▣", "Настройки экрана телевизора") { openDisplaySettings() }
         addActionTile(grid, "Сеть", "⌁", "Настройки Wi-Fi и подключения") { openNetworkSettings() }
+        addActionTile(grid, "Город и погода", "☀", "Указать город вручную или вернуть автоопределение") { chooseWeatherCity() }
         addActionTile(grid, "Домашний экран", "⌂", "Открыть выбор приложения Home") { openHomeSettings() }
         addActionTile(grid, "Назад к Android TV Home", "⌂", "Открыть системный экран Android TV") { returnToTvHome() }
         addActionTile(grid, "О NEXOS TV", "ⓘ", "Информация о приложении") {
