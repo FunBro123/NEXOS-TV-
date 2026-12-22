@@ -120,6 +120,9 @@ class MainActivity : Activity() {
             setTextColor(Color.WHITE)
             typeface = Typeface.create("sans-serif-black", Typeface.NORMAL)
         })
+        brandBox.isFocusable = true
+        brandBox.setOnClickListener { showSearchDialog() }
+        brandBox.setOnFocusChangeListener { v, focused -> v.alpha = if (focused) 0.78f else 1f }
         brandBox.addView(TextView(this).apply {
             text = "NEXOS TV"
             textSize = 9f
@@ -332,6 +335,43 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun showSearchDialog() {
+        val field = android.widget.EditText(this).apply {
+            hint = "Фильм или приложение"
+            setSingleLine(true)
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Поиск в NEXOS TV")
+            .setView(field)
+            .setPositiveButton("Найти") { _, _ ->
+                val query = field.text.toString().trim()
+                if (query.isBlank()) return@setPositiveButton
+                val apps = installedApps().filter {
+                    it.loadLabel(packageManager).toString().contains(query, ignoreCase = true)
+                }
+                val movies = catalogShows.filter { it.name.contains(query, ignoreCase = true) }
+                val labels = apps.map { "Приложение • ${it.loadLabel(packageManager)}" } +
+                    movies.map { "Фильм • ${it.name}" }
+                if (labels.isEmpty()) {
+                    showMessage("Ничего не найдено", "Попробуйте изменить поисковый запрос.")
+                } else {
+                    AlertDialog.Builder(this)
+                        .setTitle("Результаты поиска")
+                        .setItems(labels.toTypedArray()) { _, index ->
+                            if (index < apps.size) {
+                                val info = apps[index]
+                                try { startActivity(packageManager.getLaunchIntentForPackage(info.activityInfo.packageName)) }
+                                catch (_: Exception) { showMessage("Ошибка", "Не удалось открыть приложение.") }
+                            } else showMovieDetails(movies[index - apps.size])
+                        }
+                        .setNegativeButton("Закрыть", null)
+                        .show()
+                }
+            }
+            .setNegativeButton("Отмена", null)
+            .show()
+    }
+
     private fun showFavoriteAppSetup() {
         val apps = installedApps()
         if (apps.isEmpty()) {
@@ -525,7 +565,7 @@ class MainActivity : Activity() {
             current >= (sunset ?: 19 * 60) || current < (sunrise ?: 6 * 60) -> "Ночь"
             else -> "День"
         }
-        root.background = CityBackdropDrawable(phase, (data?.weatherCode ?: 0) >= 2)
+        root.background = if (themeIndex == 0) CityBackdropDrawable(phase, (data?.weatherCode ?: 0) >= 2) else pageBackground()
     }
 
     private fun addAppRow(apps: List<ResolveInfo>) {
